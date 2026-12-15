@@ -27,7 +27,14 @@ src/
   styles/         Estilos globales e identidad visual
   types/          Tipos de la base de datos (se generan desde Supabase)
 public/           Íconos y archivos estáticos
+supabase/         Base de datos: cambios (migrations/) y configuración local
+.github/workflows Revisión automática del código y publicación de la base de datos
 ```
+
+## Automatizaciones (GitHub Actions)
+
+- **Revisión de código** (`ci.yml`): en cada cambio comprueba que la app compile y pase el lint.
+- **Base de datos (Supabase)** (`supabase-deploy.yml`): cuando llegan archivos nuevos a `supabase/migrations/` en `main`, los aplica al proyecto real. Necesita los secretos `SUPABASE_PROJECT_ID`, `SUPABASE_ACCESS_TOKEN` y `SUPABASE_DB_PASSWORD` cargados en GitHub. Ver `supabase/README.md`.
 
 ## Comandos
 
