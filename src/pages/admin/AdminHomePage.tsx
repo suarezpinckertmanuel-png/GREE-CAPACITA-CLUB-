@@ -1,4 +1,4 @@
-import { ChevronRight, Coins, Gift, Package, Receipt, Stamp, Store, Ticket, Users } from 'lucide-react'
+import { ChevronRight, Coins, Gift, Package, Receipt, Stamp, Store, Ticket, Trophy, Users } from 'lucide-react'
 import { Link } from 'react-router'
 import { AdminPageHeader } from '@/features/admin/AdminPageHeader'
 
@@ -7,6 +7,7 @@ const sections = [
   { to: '/admin/puntos', icon: Coins, title: 'Puntos y sellos', text: 'Saldos, historial, ajustes con motivo y niveles.' },
   { to: '/admin/canjes', icon: Ticket, title: 'Canjes', text: 'Aprobar, preparar, entregar o rechazar canjes.' },
   { to: '/admin/premios', icon: Gift, title: 'Catálogo de premios', text: 'Crear premios, puntos, stock, imagen y reglas.' },
+  { to: '/admin/ranking', icon: Trophy, title: 'Ranking semanal', text: 'Posiciones de la semana e historial de ganadores.' },
   { to: '/admin/hitos', icon: Stamp, title: 'Hitos de sellos', text: 'Premios por juntar sellos.' },
   { to: '/admin/usuarios', icon: Users, title: 'Usuarios', text: 'Aprobar, rechazar o suspender participantes.' },
   { to: '/admin/tiendas', icon: Store, title: 'Tiendas', text: 'Crear tiendas y activarlas o desactivarlas.' },

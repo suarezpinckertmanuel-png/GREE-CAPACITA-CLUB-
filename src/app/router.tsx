@@ -18,11 +18,13 @@ import { RegisterSalePage } from '@/pages/sales/RegisterSalePage'
 import { RequireAuth } from '@/features/auth/RequireAuth'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { RewardsPage } from '@/pages/rewards/RewardsPage'
+import { RankingPage } from '@/pages/ranking/RankingPage'
+import { AdminRankingPage } from '@/pages/admin/AdminRankingPage'
 import { AdminRewardsPage } from '@/pages/admin/AdminRewardsPage'
 import { AdminRedemptionsPage } from '@/pages/admin/AdminRedemptionsPage'
 
 /**
- * Rutas de la app. El ranking se añade en la Fase 11.
+ * Rutas de la app. Las funciones Retail se añaden en la Fase 12.
  */
 export const router = createBrowserRouter([
   {
@@ -56,6 +58,14 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: 'ranking',
+        element: (
+          <RequireAuth>
+            <RankingPage />
+          </RequireAuth>
+        ),
+      },
+      {
         path: 'perfil',
         element: (
           <RequireAuth>
@@ -84,6 +94,7 @@ export const router = createBrowserRouter([
           { path: 'hitos', element: <AdminMilestonesPage /> },
           { path: 'premios', element: <AdminRewardsPage /> },
           { path: 'canjes', element: <AdminRedemptionsPage /> },
+          { path: 'ranking', element: <AdminRankingPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

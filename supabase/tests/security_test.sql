@@ -597,3 +597,68 @@ begin; select pg_temp.as_user(:M);
 insert into storage.objects (bucket_id, name, owner_id) values ('reward-images', 'gorra.jpg', 'eeeeeeee-0000-0000-0000-000000000003');
 commit;
 select pg_temp.ok((select count(*) = 1 from storage.objects where bucket_id = 'reward-images'), 'Mainter sube imágenes de premios');
+
+-- =====================================================================
+-- Fase 11: ranking semanal
+-- =====================================================================
+\set X '''f1000000-0000-0000-0000-000000000006'''
+insert into auth.users values (:X);
+insert into public.profiles (id,full_name,ci,city,phone,role_code,status) values (:X,'maría elena quispe','6000001','Santa Cruz','+59176000001','tecnico_instalador','aprobado');
+insert into public.store_users (store_id, user_id) select id, :X from public.stores where code='S1';
+begin; select pg_temp.as_user(:X);
+select set_config('t.x1', (public.submit_sale((select id from public.stores where code='S1'), current_date, array['P000050','P000051','P000052'])).id::text, false);
+commit;
+begin; select pg_temp.as_user(:M); select public.admin_review_sale(current_setting('t.x1')::uuid, 'confirmar'); commit;
+select set_config('t.wk', private.week_of(now())::text, false);
+select set_config('t.tunits', (select count(*)::text from public.sale_items i join public.sales s on s.id = i.sale_id where s.user_id = :T and s.status = 'confirmado' and not i.voided), false);
+
+begin; select pg_temp.as_user(:T);
+select pg_temp.ok((select count(*) = 2 from public.ranking_week()) and (select bool_and(not is_closed) from public.ranking_week()), 'ranking de la semana en curso (en vivo) con 2 participantes');
+select pg_temp.ok((select units = current_setting('t.tunits')::int and is_me and member_code is not null from public.ranking_week() where is_me), 'usuario ve su fila con sus equipos confirmados');
+select pg_temp.ok((select display_name = 'María E.' and member_code is null and city = 'Santa Cruz' from public.ranking_week() where not is_me), 'otros aparecen con nombre abreviado, sin código');
+select pg_temp.ok((select count(*) = 0 from public.weekly_periods), 'usuario no lee tablas internas del ranking');
+select pg_temp.fails($$insert into public.weekly_rankings values (current_date, 'f0000000-0000-0000-0000-000000000005', 1, 999, true)$$, 'usuario no se escribe en el ranking');
+select pg_temp.fails($$select private.close_due_weeks()$$, 'usuario no cierra semanas');
+select pg_temp.fails($$select public.admin_close_due_weeks()$$, 'usuario no usa el cierre de Mainter');
+commit;
+begin; select pg_temp.as_user(:V);
+select pg_temp.fails($$select * from public.ranking_week()$$, 'tipo de usuario sin permiso no ve rankings');
+commit;
+begin; set local role anon;
+select pg_temp.fails($$select * from public.ranking_week()$$, 'sin sesión no ve rankings');
+commit;
+
+-- Mover ventas a semanas pasadas: hace 2 semanas gana T (empate no), la pasada empatan
+update public.sales set reviewed_at = now() - interval '14 days' where user_id = :T and status = 'confirmado';
+update public.sales set reviewed_at = now() - interval '7 days' where id = current_setting('t.x1')::uuid;
+begin; select pg_temp.as_user(:M);
+select pg_temp.ok((select count(*) = 0 from public.ranking_week()), 'semana en curso vacía tras mover ventas');
+select pg_temp.ok(public.admin_close_due_weeks() = 2, 'Mainter cierra las 2 semanas terminadas');
+select pg_temp.ok(public.admin_close_due_weeks() = 0, 'cerrar de nuevo no duplica');
+commit;
+select pg_temp.ok((select count(*) = 2 from public.weekly_periods) and (select count(*) = 2 from public.weekly_rankings where is_winner), 'historial: una semana por período y su ganador');
+select pg_temp.ok((select user_id = :T and units = current_setting('t.tunits')::int from public.weekly_rankings where week_start = current_setting('t.wk')::date - 14 and is_winner), 'ganador de hace 2 semanas: más equipos confirmados');
+select pg_temp.ok((select user_id = :X and units = 3 from public.weekly_rankings where week_start = current_setting('t.wk')::date - 7 and is_winner), 'ganador de la semana pasada');
+select pg_temp.ok((select count(*) = 2 from public.audit_logs where action = 'ranking.weeks_closed' and actor_id = :M), 'cierre auditado con autor');
+-- Una venta confirmada tarde no cambia una semana cerrada
+update public.sales set reviewed_at = now() - interval '7 days' where user_id = :T and status = 'confirmado';
+select pg_temp.ok((select user_id = :X from public.weekly_rankings where week_start = current_setting('t.wk')::date - 7 and is_winner) and (select count(*) = 1 from public.weekly_rankings where week_start = current_setting('t.wk')::date - 7), 'semana cerrada no se sobrescribe');
+begin; select pg_temp.as_user(:T);
+select pg_temp.ok((select count(*) = 2 from public.weekly_winners()), 'usuario ve el historial de ganadores');
+select pg_temp.ok((select is_closed and units = 3 and display_name = 'María E.' from public.ranking_week((current_setting('t.wk')::date - 7)) where is_winner), 'semana cerrada se lee del historial');
+select pg_temp.ok((select count(*) = 1 from public.weekly_rankings), 'usuario ve solo sus filas en la tabla del ranking');
+commit;
+-- Empate: ambos ganan (regla temporal "shared")
+\set Y '''f2000000-0000-0000-0000-000000000007'''
+insert into auth.users values (:Y);
+insert into public.profiles (id,full_name,ci,city,phone,role_code,status) values (:Y,'Pedro Rojas','6000002','Tarija','+59176000002','tecnico_instalador','aprobado');
+insert into public.store_users (store_id, user_id) select id, :Y from public.stores where code='S1';
+begin; select pg_temp.as_user(:Y);
+select set_config('t.y1', (public.submit_sale((select id from public.stores where code='S1'), current_date, array['P000053','P000054','P000055'])).id::text, false);
+commit;
+begin; select pg_temp.as_user(:M); select public.admin_review_sale(current_setting('t.y1')::uuid, 'confirmar'); commit;
+update public.sales set reviewed_at = now() - interval '21 days' where id in (current_setting('t.y1')::uuid, current_setting('t.x1')::uuid);
+select pg_temp.ok(private.close_week(current_setting('t.wk')::date - 21), 'semana anterior se cierra');
+select pg_temp.ok((select count(*) = 2 from public.weekly_rankings where week_start = current_setting('t.wk')::date - 21 and is_winner and rank_position = 1 and units = 3), 'empate en el primer lugar: ambos ganan la semana');
+select pg_temp.fails($$select private.close_week(private.week_of(now()))$$, 'la semana en curso no se puede cerrar');
+select pg_temp.ok(private.short_name('  juan   ') = 'Juan' and private.short_name('ana maría') = 'Ana M.', 'nombre abreviado');
