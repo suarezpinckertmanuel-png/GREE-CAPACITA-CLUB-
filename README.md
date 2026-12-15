@@ -33,7 +33,7 @@ supabase/         Base de datos: cambios (migrations/) y configuración local
 
 ## Automatizaciones (GitHub Actions)
 
-- **Revisión de código** (`ci.yml`): en cada cambio comprueba que la app compile y pase el lint.
+- **Revisión de código** (`ci.yml`): en cada cambio comprueba tipos, lint, compilación, dependencias (npm audit) y las pruebas de base de datos.
 - **Base de datos (Supabase)** (`supabase-deploy.yml`): opcional, se ejecuta a mano para aplicar `supabase/migrations/` al proyecto real (necesita secretos en GitHub). Ver `supabase/README.md`.
 
 ## Comandos
@@ -55,9 +55,13 @@ La versión publicada usa `.env.production`, que contiene solo la URL y la clave
 - Los permisos reales se aplican en la base de datos con Row Level Security (RLS), no en las pantallas.
 - El Service Worker solo guarda en caché la app; los datos siempre se leen del servidor.
 
-## Fases
+## Estado
 
-Fase 1 (esta): aplicación base, PWA, estructura, conexión preparada con Supabase y publicación en Netlify.
-Las siguientes fases (Supabase, base de datos, autenticación por SMS, ventas, puntos, etc.) se implementan una por una con autorización.
+**Versión 1.0.0 publicada** (fases 0–17 completas) en https://gree-capacita-club.netlify.app
+
+- Guía para Mainter: [docs/GUIA_OPERACION.md](docs/GUIA_OPERACION.md)
+- Decisiones y pasos pendientes: [docs/PENDIENTES.md](docs/PENDIENTES.md)
+- Publicación y mantenimiento: [docs/PUBLICACION.md](docs/PUBLICACION.md)
+- Seguridad: [docs/SEGURIDAD.md](docs/SEGURIDAD.md)
 
 > Logotipos oficiales: originales en `brand/` (sin modificar). La app usa copias recortadas solo en el margen transparente (`src/assets/brand/`), y los íconos del celular ponen el logo GREE completo sobre fondo blanco, sin deformarlo.
