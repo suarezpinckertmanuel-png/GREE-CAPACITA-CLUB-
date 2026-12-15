@@ -8,6 +8,7 @@ import {
   Package,
   Receipt,
   ShoppingBag,
+  ShieldCheck,
   SlidersHorizontal,
   Stamp,
   Store,
@@ -47,6 +48,7 @@ const groups: { title: string; items: Item[] }[] = [
   {
     title: 'Datos y control',
     items: [
+      { to: '/admin/auditoria', icon: ShieldCheck, title: 'Auditoría y procesos', text: 'Auditorías, confirmación automática a los 30 días e historial.' },
       { to: '/admin/estadisticas', icon: BarChart3, title: 'Estadísticas', text: 'Usuarios, ventas, equipos, puntos, sellos y canjes.' },
       { to: '/admin/exportar', icon: Download, title: 'Exportar', text: 'Descargar datos para Excel o CSV.' },
       { to: '/admin/registro', icon: History, title: 'Registro de acciones', text: 'Quién hizo cada cambio y cuándo.' },

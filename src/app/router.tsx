@@ -28,6 +28,7 @@ import { AdminStatsPage } from '@/pages/admin/AdminStatsPage'
 import { AdminExportPage } from '@/pages/admin/AdminExportPage'
 import { AdminAuditLogPage } from '@/pages/admin/AdminAuditLogPage'
 import { AdminSettingsPage } from '@/pages/admin/AdminSettingsPage'
+import { AdminAuditPage } from '@/pages/admin/AdminAuditPage'
 
 /**
  * Rutas de la app (usuario y panel Mainter).
@@ -114,6 +115,7 @@ export const router = createBrowserRouter([
           { path: 'exportar', element: <AdminExportPage /> },
           { path: 'registro', element: <AdminAuditLogPage /> },
           { path: 'parametros', element: <AdminSettingsPage /> },
+          { path: 'auditoria', element: <AdminAuditPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },
