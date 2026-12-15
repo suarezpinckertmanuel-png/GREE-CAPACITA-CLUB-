@@ -135,3 +135,55 @@ select pg_temp.fails($$insert into public.role_permissions values ('vendedor_tie
 delete from public.store_users;
 commit;
 select pg_temp.ok((select count(*)=1 from public.store_users), 'A no pudo borrar vínculos');
+
+-- =====================================================================
+-- Fase 5: completar perfil con register_profile()
+-- =====================================================================
+-- Cuenta R: CI 4455667-1A, celular 59176543210 (como la crea la función register)
+insert into auth.users (id, email, phone) values (
+  'f0000000-0000-0000-0000-000000000005',
+  left(encode(extensions.digest('gree-capacita:ci:4455667-1A', 'sha256'), 'hex'), 32) || '@usuarios.gree-capacita.app',
+  '59176543210');
+insert into public.stores (code, name, city, is_active) values ('S9','Tienda Cerrada','Oruro', false);
+select id as s9 from public.stores where code='S9' \gset
+
+select pg_temp.ok(private.normalize_ci(' 4.455.667 - 1a lp') = '4455667-1A', 'normalización de CI igual a la app');
+select pg_temp.ok(private.normalize_ci('1234567 SC') = '1234567' and private.normalize_ci('12345671B') is null, 'normalización: extensión ignorada, complemento sin guion rechazado');
+
+begin; set local role anon;
+select pg_temp.fails($$select public.register_profile('X','4455667-1A','La Paz','tecnico_instalador')$$, 'sin sesión no puede crear perfil');
+commit;
+
+begin; select pg_temp.as_user('f0000000-0000-0000-0000-000000000005');
+select pg_temp.fails($$select public.register_profile('Pedro Pérez','9999999','La Paz','tecnico_instalador')$$, 'CI distinto al de la cuenta rechazado');
+select pg_temp.fails($$select public.register_profile('Pedro Pérez','4455667-1A','La Paz','admin_mainter')$$, 'no puede elegir ser administrador');
+select pg_temp.fails($$select public.register_profile('Pedro Pérez','4455667-1A','La Paz','no_existe')$$, 'tipo de usuario inexistente rechazado');
+select pg_temp.fails(format($$select public.register_profile('Pedro Pérez','4455667-1A','La Paz','tecnico_instalador', %L)$$, :'s9'), 'tienda inactiva rechazada');
+select pg_temp.fails($$select public.register_profile('P','4455667-1A','La Paz','tecnico_instalador')$$, 'nombre muy corto rechazado');
+select public.register_profile(' Pedro Pérez ', '4.455.667-1a LP', 'Oruro', 'tecnico_instalador', (select id from public.stores where code='S1'));
+select pg_temp.ok((select status='pendiente' and phone='+59176543210' and ci='4455667-1A' and full_name='Pedro Pérez' and member_code is null from public.profiles where id='f0000000-0000-0000-0000-000000000005'), 'perfil creado: pendiente, celular de la cuenta, CI normalizado');
+select pg_temp.ok((select count(*)=1 from public.store_users where user_id='f0000000-0000-0000-0000-000000000005'), 'vinculado a la tienda elegida');
+select pg_temp.fails($$select public.register_profile('Pedro Pérez','4455667-1A','La Paz','tecnico_instalador')$$, 'no puede crear el perfil dos veces');
+commit;
+select pg_temp.ok((select count(*)=1 from public.audit_logs where action='profile.registered' and actor_id='f0000000-0000-0000-0000-000000000005'), 'auditoría registra el alta del perfil');
+
+-- Admin aprueba / rechaza / suspende con motivo
+begin; select pg_temp.as_user('eeeeeeee-0000-0000-0000-000000000003');
+update public.profiles set status='aprobado', status_reason=null where id='f0000000-0000-0000-0000-000000000005';
+commit;
+select pg_temp.ok((select member_code is not null from public.profiles where id='f0000000-0000-0000-0000-000000000005'), 'Mainter aprueba y se asigna código');
+begin; select pg_temp.as_user('eeeeeeee-0000-0000-0000-000000000003');
+update public.profiles set status='suspendido', status_reason='Revisión de ventas' where id='f0000000-0000-0000-0000-000000000005';
+commit;
+select pg_temp.ok((select count(*)=1 from public.audit_logs where action='profile.status_changed' and entity_id='f0000000-0000-0000-0000-000000000005' and details->>'reason'='Revisión de ventas'), 'suspensión queda auditada con motivo');
+begin; select pg_temp.as_user('f0000000-0000-0000-0000-000000000005');
+select pg_temp.ok((select status='suspendido' and status_reason='Revisión de ventas' from public.profiles), 'el usuario ve su estado y el motivo');
+commit;
+
+-- Primer administrador (lo hace el sistema con SQL directo, sin usuario)
+insert into auth.users (id) values ('a0000000-0000-0000-0000-00000000000a');
+insert into public.profiles (id,full_name,ci,city,phone,role_code) values ('a0000000-0000-0000-0000-00000000000a','Futuro Admin','8888888','La Paz','+59178888888','tecnico_instalador');
+update public.profiles set role_code='admin_mainter', status='aprobado' where id='a0000000-0000-0000-0000-00000000000a';
+begin; select pg_temp.as_user('a0000000-0000-0000-0000-00000000000a');
+select pg_temp.ok(private.is_admin(), 'promoción del primer administrador por SQL del sistema');
+commit;
