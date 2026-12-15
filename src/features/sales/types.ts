@@ -16,7 +16,7 @@ export const saleStatusLabels: Record<SaleStatus, string> = {
 }
 
 export const saleStatusHelp: Record<SaleStatus, string> = {
-  pendiente: 'Mainter la revisará. Si todo está bien, quedará confirmada.',
+  pendiente: 'Mainter la revisará. Si no hay observaciones, puede confirmarse automáticamente después de 30 días.',
   en_auditoria: 'Mainter revisará los datos y las fotos antes de confirmarla.',
   confirmado: 'Venta confirmada.',
   rechazado: 'La venta no fue aceptada.',

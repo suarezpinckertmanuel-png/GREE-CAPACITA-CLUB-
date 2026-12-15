@@ -817,3 +817,89 @@ select pg_temp.fails($$select public.admin_update_user('aaaaaaaa-0000-0000-0000-
 select pg_temp.fails($$select public.admin_update_user('aaaaaaaa-0000-0000-0000-000000000001', 'no_existe', '{}')$$, 'tipo de usuario inválido');
 select pg_temp.fails($$select public.admin_update_user('eeeeeeee-0000-0000-0000-000000000003', 'tecnico_instalador', '{}')$$, 'Mainter no cambia su propio tipo');
 commit;
+
+-- =====================================================================
+-- Fase 14: confirmación automática y procesos programados
+-- =====================================================================
+\set Z '''f5000000-0000-0000-0000-000000000010'''
+\set Z2 '''f6000000-0000-0000-0000-000000000011'''
+insert into auth.users values (:Z), (:Z2);
+insert into public.profiles (id, full_name, ci, city, phone, role_code, status) values
+  (:Z, 'Tecnico Zeta', '7000010', 'La Paz', '+59170000010', 'tecnico_instalador', 'aprobado'),
+  (:Z2, 'Tecnico Suspendido', '7000011', 'La Paz', '+59170000011', 'tecnico_instalador', 'aprobado');
+insert into public.inventory_items (serial, product_id, store_id, status)
+select 'Z' || lpad(g::text, 5, '0'), (select id from public.products where code = 'GWC12'), (select id from public.stores where code = 'S1'), 'vendido'
+from generate_series(1, 6) g;
+-- Ventas de prueba (cargadas por el sistema): a) lista, b) reciente, c) en auditoría, d) sin comprobante, e) usuario suspendido, f) equipo bloqueado
+create or replace function pg_temp.mk_sale(p_user uuid, p_serial text, p_status public.sale_status, p_days int, p_photos text[]) returns uuid language plpgsql as $$
+declare v uuid; v_item uuid := (select id from public.inventory_items where serial = p_serial); k text;
+begin
+  insert into public.sales (user_id, store_id, sale_date, units, total_btu, status, created_at)
+  values (p_user, (select id from public.stores where code = 'S1'), (now() - make_interval(days => p_days))::date, 1, 12000, p_status, now() - make_interval(days => p_days))
+  returning id into v;
+  insert into public.sale_items (sale_id, inventory_item_id, serial, product_id, btu)
+  values (v, v_item, p_serial, (select product_id from public.inventory_items where id = v_item), 12000);
+  foreach k in array p_photos loop
+    insert into public.sale_photos (sale_id, kind, storage_path, uploaded_by) values (v, k, p_user || '/' || v || '-' || k || '.jpg', p_user);
+  end loop;
+  return v;
+end $$;
+select set_config('t.za', pg_temp.mk_sale(:Z, 'Z00001', 'pendiente', 31, array['etiqueta','comprobante'])::text, false);
+select set_config('t.zb', pg_temp.mk_sale(:Z, 'Z00002', 'pendiente', 10, array['etiqueta','comprobante'])::text, false);
+select set_config('t.zc', pg_temp.mk_sale(:Z, 'Z00003', 'en_auditoria', 40, array['etiqueta','comprobante'])::text, false);
+insert into public.audit_queue (sale_id, reason) values (current_setting('t.zc')::uuid, 'aleatoria');
+select set_config('t.zd', pg_temp.mk_sale(:Z, 'Z00004', 'pendiente', 40, array['etiqueta'])::text, false);
+select set_config('t.ze', pg_temp.mk_sale(:Z2, 'Z00005', 'pendiente', 40, array['etiqueta','comprobante'])::text, false);
+select set_config('t.zf', pg_temp.mk_sale(:Z, 'Z00006', 'pendiente', 40, array['etiqueta','comprobante'])::text, false);
+update public.profiles set status = 'suspendido', status_reason = 'Prueba' where id = :Z2;
+update public.inventory_items set status = 'bloqueado' where serial = 'Z00006';
+
+select pg_temp.ok(private.auto_confirm_blockers(current_setting('t.za')::uuid) = '{}', 'venta en regla: sin impedimentos');
+select pg_temp.ok('sin_fotos' = any(private.auto_confirm_blockers(current_setting('t.zd')::uuid)), 'impedimento: falta comprobante');
+select pg_temp.ok('usuario_no_aprobado' = any(private.auto_confirm_blockers(current_setting('t.ze')::uuid)), 'impedimento: usuario suspendido');
+select pg_temp.ok('equipos_no_validos' = any(private.auto_confirm_blockers(current_setting('t.zf')::uuid)), 'impedimento: equipo bloqueado');
+select pg_temp.ok('auditoria_abierta' = any(private.auto_confirm_blockers(current_setting('t.zc')::uuid)), 'impedimento: auditoría abierta');
+
+-- Desactivado: no confirma nada y queda registrado
+update public.system_settings set value = 'false' where key = 'sales.auto_confirm_enabled';
+select pg_temp.ok(private.auto_confirm_due_sales() = 0, 'desactivada: no confirma');
+select pg_temp.ok((select details ->> 'skipped' = 'desactivado' from public.automation_runs order by id desc limit 1), 'ejecución desactivada queda registrada');
+update public.system_settings set value = 'true' where key = 'sales.auto_confirm_enabled';
+
+-- Proceso programado (sin usuario, como pg_cron)
+select pg_temp.ok(private.auto_confirm_due_sales() = 1, 'proceso diario confirma solo la venta en regla');
+select pg_temp.ok((select status = 'confirmado' and reviewed_by is null and reviewed_at is not null and status_reason like 'Confirmación automática%' from public.sales where id = current_setting('t.za')::uuid), 'venta confirmada automáticamente');
+select pg_temp.ok(pg_temp.pts(:Z) > 0 and pg_temp.stp(:Z) = 1, 'confirmación automática otorga puntos y sellos');
+select pg_temp.ok((select status from public.sales where id = current_setting('t.zb')::uuid) = 'pendiente', 'venta reciente sigue pendiente');
+select pg_temp.ok((select status from public.sales where id = current_setting('t.zc')::uuid) = 'en_auditoria', 'venta en auditoría no se confirma sola');
+select pg_temp.ok((select count(*) = 3 from public.sales where id in (current_setting('t.zd')::uuid, current_setting('t.ze')::uuid, current_setting('t.zf')::uuid) and status = 'pendiente'), 'ventas con impedimentos siguen pendientes');
+select pg_temp.ok((select affected = 1 and failed = 0 and (details ->> 'skipped_with_blockers')::int = 3 and trigger = 'programado' and run_by is null from public.automation_runs order by id desc limit 1), 'historial del proceso con resultado');
+select pg_temp.ok((select count(*) = 1 from public.audit_logs where action = 'sale.auto_confirmed' and entity_id = current_setting('t.za') and actor_id is null), 'auditoría registra confirmación automática');
+select pg_temp.ok(private.auto_confirm_due_sales() = 0 and pg_temp.stp(:Z) = 1, 'repetir el proceso no duplica');
+-- Días configurables
+update public.system_settings set value = '5' where key = 'sales.auto_confirm_days';
+select private.auto_confirm_due_sales() as n5 \gset
+select pg_temp.ok(:n5 = 1 and (select status from public.sales where id = current_setting('t.zb')::uuid) = 'confirmado', 'días configurables');
+update public.system_settings set value = '30' where key = 'sales.auto_confirm_days';
+-- Cierre semanal registrado
+select private.cron_close_weeks();
+select pg_temp.ok((select count(*) = 1 from public.automation_runs where job = 'close_weekly_ranking' and finished_at is not null), 'cierre semanal queda en el historial');
+
+-- Panel Mainter
+begin; select pg_temp.as_user(:M);
+select pg_temp.ok((select count(*) >= 3 from public.admin_auto_confirm_preview()), 'Mainter ve próximas confirmaciones');
+select pg_temp.ok((select 'sin_fotos' = any(blockers) and due_at > created_at from public.admin_auto_confirm_preview() where sale_id = current_setting('t.zd')::uuid), 'vista previa muestra fecha e impedimentos');
+select pg_temp.ok(public.admin_run_auto_confirm() = 0, 'Mainter ejecuta el proceso a mano');
+select pg_temp.ok((select trigger = 'manual' and run_by = :M from public.automation_runs where job = 'auto_confirm_sales' order by id desc limit 1), 'ejecución manual registra quién');
+select pg_temp.ok((select count(*) >= 4 from public.automation_runs), 'Mainter ve el historial de procesos');
+select pg_temp.fails($$insert into public.automation_runs (job, trigger) values ('auto_confirm_sales', 'manual')$$, 'nadie escribe el historial directo');
+commit;
+begin; select pg_temp.as_user(:Z);
+select pg_temp.fails($$select public.admin_run_auto_confirm()$$, 'participante no ejecuta procesos');
+select pg_temp.fails($$select * from public.admin_auto_confirm_preview()$$, 'participante no ve la vista previa');
+select pg_temp.fails($$select private.auto_confirm_due_sales()$$, 'participante no llama la función interna');
+select pg_temp.ok((select count(*) = 0 from public.automation_runs), 'participante no ve el historial de procesos');
+commit;
+begin; set local role anon;
+select pg_temp.fails($$select public.admin_run_auto_confirm()$$, 'sin sesión no ejecuta procesos');
+commit;

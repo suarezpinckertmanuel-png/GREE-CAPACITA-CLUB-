@@ -14,6 +14,43 @@ export type Database = {
   }
   public: {
     Tables: {
+      automation_runs: {
+        Row: {
+          affected: number
+          details: Json
+          failed: number
+          finished_at: string | null
+          id: number
+          job: string
+          run_by: string | null
+          started_at: string
+          trigger: string
+        }
+        ComputedFields: never
+        Insert: {
+          affected?: number
+          details?: Json
+          failed?: number
+          finished_at?: string | null
+          id?: never
+          job: string
+          run_by?: string | null
+          started_at?: string
+          trigger: string
+        }
+        Update: {
+          affected?: number
+          details?: Json
+          failed?: number
+          finished_at?: string | null
+          id?: never
+          job?: string
+          run_by?: string | null
+          started_at?: string
+          trigger?: string
+        }
+        Relationships: []
+      }
       audit_queue: {
         Row: {
           created_at: string
@@ -1211,6 +1248,23 @@ export type Database = {
       admin_import_inventory: {
         Args: { p_file_name?: string; p_rows: Json }
         Returns: Json
+      }
+      admin_run_auto_confirm: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      admin_auto_confirm_preview: {
+        Args: { p_limit?: number }
+        Returns: {
+          blockers: string[]
+          created_at: string
+          due_at: string
+          full_name: string
+          member_code: string | null
+          sale_id: string
+          store_name: string
+          units: number
+        }[]
       }
       admin_stats: {
         Args: { p_from?: string | null; p_to?: string | null }
