@@ -187,3 +187,68 @@ update public.profiles set role_code='admin_mainter', status='aprobado' where id
 begin; select pg_temp.as_user('a0000000-0000-0000-0000-00000000000a');
 select pg_temp.ok(private.is_admin(), 'promoción del primer administrador por SQL del sistema');
 commit;
+
+-- =====================================================================
+-- Fase 6: inventario y números de serie
+-- =====================================================================
+begin; select pg_temp.as_user(:M);
+insert into public.products (code,name,btu) values (' gwc12 ','Split GREE 12000',12000);
+insert into public.products (code,name,btu,is_active) values ('OLD9','Modelo antiguo',9000,false);
+select pg_temp.ok((select code='GWC12' from public.products where name='Split GREE 12000'), 'Mainter crea producto (código normalizado)');
+select pg_temp.fails($$insert into public.products (code,name,btu) values ('BAD','Mal',10)$$, 'producto con BTU inválido rechazado');
+select pg_temp.fails($$select public.admin_import_inventory('[]'::jsonb)$$, 'importación vacía rechazada');
+select pg_temp.fails($$select public.admin_import_inventory('{"a":1}'::jsonb)$$, 'importación con formato inválido rechazada');
+select set_config('t.res', public.admin_import_inventory('[
+ {"serial":" ab 1234 ","product_code":"gwc12","store_code":"s1"},
+ {"serial":"AB-5678","product_code":"GWC12","store_code":"S3"},
+ {"serial":"AB1234","product_code":"GWC12","store_code":"S1"},
+ {"serial":"x","product_code":"GWC12","store_code":"S1"},
+ {"serial":"CD0001","product_code":"NOPE","store_code":"S1"},
+ {"serial":"CD0002","product_code":"OLD9","store_code":"S1"},
+ {"serial":"CD0003","product_code":"GWC12","store_code":"S2"},
+ {"serial":"","product_code":"GWC12","store_code":"S1"},
+ {"serial":"CD0004","product_code":"GWC12","store_code":"S1"}
+]'::jsonb, 'prueba.csv')::text, true);
+select pg_temp.ok((current_setting('t.res')::jsonb->>'rows_ok')::int = 3 and jsonb_array_length(current_setting('t.res')::jsonb->'errors') = 6, 'importación: 3 filas válidas guardadas, 6 errores informados');
+select pg_temp.ok((select count(*)=3 from public.inventory_items) and exists(select 1 from public.inventory_items where serial='AB1234'), 'seriales normalizados y guardados');
+select pg_temp.ok((current_setting('t.res')::jsonb->'errors'->0->>'row')::int = 3, 'error indica número de fila (serial repetido en el archivo)');
+select set_config('t.res2', public.admin_import_inventory('[{"serial":"ab1234","product_code":"GWC12","store_code":"S1"}]'::jsonb)::text, true);
+select pg_temp.ok((current_setting('t.res2')::jsonb->>'rows_ok')::int = 0, 'serial ya existente no se duplica');
+update public.inventory_items set status='bloqueado', notes='Equipo dañado' where serial='CD0004';
+select pg_temp.ok((select status='bloqueado' from public.inventory_items where serial='CD0004'), 'Mainter bloquea un equipo');
+select pg_temp.fails($$update public.inventory_items set status='vendido' where serial='AB1234'$$, 'Mainter no puede marcar vendido a mano');
+select pg_temp.fails($$update public.inventory_items set serial='ZZ9999' where serial='AB1234'$$, 'no se puede cambiar el serial');
+select pg_temp.fails($$update public.inventory_items set store_id=(select id from public.stores where code='S3') where serial='AB1234'$$, 'no se puede mover el equipo de tienda por la API');
+select pg_temp.fails($$delete from public.inventory_items where serial='AB1234'$$, 'no se pueden borrar equipos');
+select pg_temp.fails($$insert into public.inventory_items (serial,product_id,store_id) select 'XX0001', id, (select id from public.stores where code='S1') from public.products limit 1$$, 'alta directa sin pasar por la validación bloqueada');
+commit;
+select pg_temp.ok((select count(*)=1 from public.audit_logs where action='inventory.import' and details->>'ok'='3'), 'importación auditada');
+select pg_temp.ok((select count(*)>=1 from public.audit_logs where action='inventory_items.update'), 'bloqueo de equipo auditado');
+select pg_temp.ok((select rows_ok=3 and rows_error=6 from public.inventory_imports where file_name='prueba.csv'), 'historial de importación guardado');
+
+-- Técnico aprobado con permiso sales.register (perfil f...05 re-aprobado)
+update public.profiles set status='aprobado', status_reason=null where id='f0000000-0000-0000-0000-000000000005';
+begin; select pg_temp.as_user('f0000000-0000-0000-0000-000000000005');
+select pg_temp.ok((select count(*)=0 from public.inventory_items), 'técnico no ve el inventario');
+select pg_temp.ok((select count(*)=0 from public.inventory_imports), 'técnico no ve importaciones');
+select pg_temp.ok((select count(*)>=1 from public.products), 'técnico ve el catálogo de productos');
+select pg_temp.fails($$select public.admin_import_inventory('[{"serial":"HACK0001","product_code":"GWC12","store_code":"S1"}]'::jsonb)$$, 'técnico no puede importar');
+select pg_temp.fails($$insert into public.products (code,name,btu) values ('HACK','Hack',12000)$$, 'técnico no crea productos');
+update public.inventory_items set status='bloqueado';
+select pg_temp.ok((select (r).result='ok' and (r).product_btu=12000 from (select public.check_serial(' ab1234 ', (select id from public.stores where code='S1')) r) x), 'check_serial: ok con BTU');
+select pg_temp.ok((select (r).result='not_found' from (select public.check_serial('NO0000', null) r) x), 'check_serial: no existe');
+select pg_temp.ok((select (r).result='other_store' and (r).product_name is null from (select public.check_serial('AB-5678', (select id from public.stores where code='S1')) r) x), 'check_serial: otra tienda, sin datos');
+select pg_temp.ok((select (r).result='blocked' from (select public.check_serial('CD0004', (select id from public.stores where code='S1')) r) x), 'check_serial: bloqueado');
+commit;
+update public.inventory_items set status='vendido' where serial='AB-5678';
+select pg_temp.ok((select status='vendido' from public.inventory_items where serial='AB-5678'), 'el sistema (sin usuario) puede marcar vendido');
+begin; select pg_temp.as_user('f0000000-0000-0000-0000-000000000005');
+select pg_temp.ok((select (r).result='used' from (select public.check_serial('AB-5678', (select id from public.stores where code='S3')) r) x), 'check_serial: ya usado');
+commit;
+begin; select pg_temp.as_user(:B);
+select pg_temp.fails($$select * from public.check_serial('AB1234', null)$$, 'usuario no aprobado no puede validar seriales');
+commit;
+begin; set local role anon;
+select pg_temp.fails($$select * from public.check_serial('AB1234', null)$$, 'sin sesión no puede validar seriales');
+select pg_temp.fails($$select * from public.products$$, 'sin sesión no ve productos');
+commit;

@@ -3,6 +3,9 @@ import { AppShell } from '@/components/layout/AppShell'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
 import { SystemStatusPage } from '@/pages/SystemStatusPage'
+import { AdminHomePage } from '@/pages/admin/AdminHomePage'
+import { AdminInventoryPage } from '@/pages/admin/AdminInventoryPage'
+import { AdminStoresPage } from '@/pages/admin/AdminStoresPage'
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
 import { RequireAdmin } from '@/features/admin/RequireAdmin'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -19,12 +22,14 @@ export const router = createBrowserRouter([
       { path: 'ingresar', element: <LoginPage /> },
       { path: 'estado', element: <SystemStatusPage /> },
       {
-        path: 'admin/usuarios',
-        element: (
-          <RequireAdmin>
-            <AdminUsersPage />
-          </RequireAdmin>
-        ),
+        path: 'admin',
+        element: <RequireAdmin />,
+        children: [
+          { index: true, element: <AdminHomePage /> },
+          { path: 'usuarios', element: <AdminUsersPage /> },
+          { path: 'tiendas', element: <AdminStoresPage /> },
+          { path: 'inventario', element: <AdminInventoryPage /> },
+        ],
       },
       { path: '*', element: <NotFoundPage /> },
     ],

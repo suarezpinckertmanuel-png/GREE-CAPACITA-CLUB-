@@ -36,7 +36,7 @@ export default defineConfig({
     VitePWA({
       // 'prompt': la app avisa cuando hay una versión nueva y el usuario decide actualizar.
       registerType: 'prompt',
-      includeAssets: ['favicon.svg', 'icons/apple-touch-icon-180x180.png'],
+      includeAssets: ['favicon-48x48.png', 'icons/apple-touch-icon-180x180.png'],
       manifest: {
         id: '/',
         name: 'GREE Capacita',
