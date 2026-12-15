@@ -252,3 +252,108 @@ begin; set local role anon;
 select pg_temp.fails($$select * from public.check_serial('AB1234', null)$$, 'sin sesión no puede validar seriales');
 select pg_temp.fails($$select * from public.products$$, 'sin sesión no ve productos');
 commit;
+
+-- =====================================================================
+-- Fase 7: registro de ventas
+-- =====================================================================
+-- Técnico f...05 (aprobado, permiso sales.register) vende en S1. Inventario de prueba en S1.
+update public.system_settings set value = '0' where key = 'audit.random_pct';
+insert into public.inventory_items (serial, product_id, store_id)
+select 'V' || lpad(g::text, 6, '0'), (select id from public.products where code = 'GWC12'), (select id from public.stores where code = 'S1')
+from generate_series(1, 20) g;
+select id as s1 from public.stores where code = 'S1' \gset
+select id as s3 from public.stores where code = 'S3' \gset
+\set T '''f0000000-0000-0000-0000-000000000005'''
+
+begin; select pg_temp.as_user(:T);
+-- Subir fotos a su carpeta (permitido) y a la de otro (bloqueado)
+insert into storage.objects (bucket_id, name, owner_id) values
+  ('sale-photos', 'f0000000-0000-0000-0000-000000000005/a.jpg', 'f0000000-0000-0000-0000-000000000005'),
+  ('sale-photos', 'f0000000-0000-0000-0000-000000000005/b.jpg', 'f0000000-0000-0000-0000-000000000005');
+select pg_temp.ok(true, 'técnico sube fotos a su carpeta privada');
+select pg_temp.fails($$insert into storage.objects (bucket_id, name, owner_id) values ('sale-photos', 'aaaaaaaa-0000-0000-0000-000000000001/x.jpg', 'f0000000-0000-0000-0000-000000000005')$$, 'no puede subir a la carpeta de otro');
+select pg_temp.fails(format($$select public.submit_sale(%L, current_date, array['NO000000'])$$, :'s1'), 'serial inexistente rechazado');
+select pg_temp.fails(format($$select public.submit_sale(%L, current_date, array['V000001'])$$, :'s3'), 'serial de otra tienda rechazado');
+select pg_temp.fails(format($$select public.submit_sale(%L, current_date, array['CD0004'])$$, :'s1'), 'serial bloqueado rechazado');
+select pg_temp.fails(format($$select public.submit_sale(%L, current_date, array['AB-5678'])$$, :'s3'), 'serial ya vendido rechazado');
+select pg_temp.fails(format($$select public.submit_sale(%L, current_date, array['V000001','v 000001'])$$, :'s1'), 'serial repetido dentro de la venta');
+select pg_temp.fails(format($$select public.submit_sale(%L, current_date + 1, array['V000001'])$$, :'s1'), 'fecha futura rechazada');
+select pg_temp.fails(format($$select public.submit_sale(%L, current_date, '{}')$$, :'s1'), 'venta sin equipos rechazada');
+select pg_temp.fails(format($$select public.submit_sale(%L, current_date, array['V000001'])$$, (select id from public.stores where code='S2')), 'tienda inactiva rechazada');
+select pg_temp.fails(format($$select public.submit_sale(%L, current_date, array['V000001'], p_photos => '[{"path":"aaaaaaaa-0000-0000-0000-000000000001/x.jpg","kind":"etiqueta"}]')$$, :'s1'), 'foto de otro usuario rechazada');
+select pg_temp.fails(format($$select public.submit_sale(%L, current_date, array['V000001'], p_photos => '[{"path":"f0000000-0000-0000-0000-000000000005/nada.jpg","kind":"etiqueta"}]')$$, :'s1'), 'foto no subida rechazada');
+-- Venta correcta con 2 equipos y las 2 fotos
+select set_config('t.sale1', (public.submit_sale(:'s1', current_date, array[' v000001 ', 'V000002'], 'F-100', 'Cliente Uno', '70000000',
+  '[{"path":"f0000000-0000-0000-0000-000000000005/a.jpg","kind":"etiqueta"},{"path":"f0000000-0000-0000-0000-000000000005/b.jpg","kind":"comprobante"}]')).id::text, false);
+select pg_temp.ok((select status='pendiente' and units=2 and total_btu=24000 from public.sales where id=current_setting('t.sale1')::uuid), 'venta registrada: pendiente, 2 equipos, BTU sumados en servidor');
+select pg_temp.ok((select count(*)=2 from public.sale_photos where sale_id=current_setting('t.sale1')::uuid), 'fotos vinculadas a la venta');
+select pg_temp.fails(format($$select public.submit_sale(%L, current_date, array['V000001'])$$, :'s1'), 'venta duplicada (serial ya usado) rechazada');
+select pg_temp.fails(format($$select public.submit_sale(%L, current_date, array['V000003'], p_photos => '[{"path":"f0000000-0000-0000-0000-000000000005/a.jpg","kind":"etiqueta"}]')$$, :'s1'), 'foto reutilizada en otra venta rechazada');
+-- Sin fotos -> auditoría
+select set_config('t.sale2', (public.submit_sale(:'s1', current_date, array['V000003'])).id::text, false);
+select pg_temp.ok((select status='en_auditoria' and audit_reasons=array['sin_fotos'] from public.sales where id=current_setting('t.sale2')::uuid), 'venta sin fotos entra a auditoría');
+-- 10 equipos -> auditoría por volumen (sin fotos también)
+select set_config('t.sale3', (public.submit_sale(:'s1', current_date, array['V000004','V000005','V000006','V000007','V000008','V000009','V000010','V000011','V000012','V000013'])).id::text, false);
+select pg_temp.ok((select status='en_auditoria' and 'volumen' = any(audit_reasons) from public.sales where id=current_setting('t.sale3')::uuid), 'venta con 10 equipos entra a auditoría');
+select pg_temp.ok((select count(*)=3 from public.sales), 'técnico ve solo sus ventas');
+select pg_temp.ok((select count(*)=0 from public.audit_queue), 'técnico no ve la cola de auditoría');
+select pg_temp.fails($$update public.sales set status='confirmado'$$, 'técnico no puede confirmar su venta');
+select pg_temp.fails($$insert into public.sales (user_id,store_id,sale_date,units,total_btu) values ('f0000000-0000-0000-0000-000000000005', (select id from public.stores where code='S1'), current_date, 1, 1000)$$, 'técnico no puede crear ventas sin validar');
+select pg_temp.fails(format($$select public.admin_review_sale(%L, 'confirmar')$$, current_setting('t.sale1')), 'técnico no puede usar la revisión de Mainter');
+commit;
+select pg_temp.ok((select count(*)=13 from public.inventory_items where serial like 'V0%' and status='vendido'), 'equipos vendidos quedan marcados como usados');
+select pg_temp.ok((select count(*)=3 from public.audit_queue where status='abierta'), 'cola de auditoría con motivos');
+
+-- Otros usuarios
+begin; select pg_temp.as_user(:B);
+select pg_temp.fails(format($$select public.submit_sale(%L, current_date, array['V000014'])$$, :'s1'), 'usuario no aprobado no registra ventas');
+select pg_temp.ok((select count(*)=0 from public.sales) and (select count(*)=0 from public.sale_photos), 'otro usuario no ve ventas ni fotos ajenas');
+select pg_temp.ok((select count(*)=0 from storage.objects), 'otro usuario no ve archivos ajenos');
+commit;
+begin; set local role anon;
+select pg_temp.fails(format($$select public.submit_sale(%L, current_date, array['V000014'])$$, :'s1'), 'sin sesión no registra ventas');
+commit;
+-- Rol sin permiso (vendedor de tienda V)
+begin; select pg_temp.as_user(:V);
+select pg_temp.fails(format($$select public.submit_sale(%L, current_date, array['V000014'])$$, :'s1'), 'vendedor de tienda no registra ventas');
+commit;
+
+-- Mainter revisa
+begin; select pg_temp.as_user(:M);
+select pg_temp.ok((select count(*)>=3 from public.sales) and (select count(*)=2 from storage.objects), 'Mainter ve ventas y fotos');
+select pg_temp.fails(format($$select public.admin_review_sale(%L, 'rechazar', 'no')$$, current_setting('t.sale2')), 'rechazo exige motivo');
+select public.admin_review_sale(current_setting('t.sale1')::uuid, 'auditar', 'Revisar factura');
+select pg_temp.ok((select status='en_auditoria' from public.sales where id=current_setting('t.sale1')::uuid), 'Mainter envía venta a auditoría manual');
+select public.admin_review_sale(current_setting('t.sale1')::uuid, 'confirmar');
+select pg_temp.ok((select status='confirmado' and reviewed_by='eeeeeeee-0000-0000-0000-000000000003' from public.sales where id=current_setting('t.sale1')::uuid), 'venta confirmada con revisor');
+select pg_temp.fails(format($$select public.admin_review_sale(%L, 'rechazar', 'Cambio de idea')$$, current_setting('t.sale1')), 'venta confirmada no se puede rechazar (regla abierta)');
+select public.admin_review_sale(current_setting('t.sale2')::uuid, 'rechazar', 'Foto ilegible');
+select pg_temp.ok((select status='rechazado' and status_reason='Foto ilegible' from public.sales where id=current_setting('t.sale2')::uuid), 'venta rechazada con motivo');
+commit;
+select pg_temp.ok((select status='bloqueado' and notes like 'Venta rechazada%' from public.inventory_items where serial='V000003'), 'equipo de venta rechazada queda bloqueado (no se reutiliza solo)');
+select pg_temp.ok((select count(*)=0 from public.audit_queue where sale_id in (current_setting('t.sale1')::uuid, current_setting('t.sale2')::uuid) and status='abierta'), 'auditorías cerradas al resolver');
+select pg_temp.ok((select count(*)=1 from public.audit_logs where action='sale.confirmed') and (select count(*)=1 from public.audit_logs where action='sale.rejected'), 'confirmación y rechazo auditados');
+-- Mainter desbloquea el equipo y se puede volver a vender (decisión humana)
+begin; select pg_temp.as_user(:M);
+update public.inventory_items set status='disponible', notes=null where serial='V000003';
+commit;
+begin; select pg_temp.as_user(:T);
+select pg_temp.ok((public.submit_sale(:'s1', current_date, array['V000003'])).units = 1, 'equipo desbloqueado por Mainter puede registrarse de nuevo');
+commit;
+-- Mainter no puede confirmar su propia venta
+insert into public.role_permissions (role_code, permission_code) values ('admin_mainter','sales.register');
+begin; select pg_temp.as_user(:M);
+select set_config('t.own', (public.submit_sale(:'s1', current_date, array['V000014'])).id::text, false);
+select pg_temp.fails(format($$select public.admin_review_sale(%L, 'confirmar')$$, current_setting('t.own')), 'Mainter no confirma su propia venta');
+commit;
+delete from public.role_permissions where role_code='admin_mainter' and permission_code='sales.register';
+-- Auditoría aleatoria: con 100% todas entran
+update public.system_settings set value = '1' where key = 'audit.random_pct';
+begin; select pg_temp.as_user(:T);
+insert into storage.objects (bucket_id, name, owner_id) values
+  ('sale-photos', 'f0000000-0000-0000-0000-000000000005/c.jpg', 'f0000000-0000-0000-0000-000000000005'),
+  ('sale-photos', 'f0000000-0000-0000-0000-000000000005/d.jpg', 'f0000000-0000-0000-0000-000000000005');
+select pg_temp.ok((public.submit_sale(:'s1', current_date, array['V000015'], p_photos => '[{"path":"f0000000-0000-0000-0000-000000000005/c.jpg","kind":"etiqueta"},{"path":"f0000000-0000-0000-0000-000000000005/d.jpg","kind":"comprobante"}]')).audit_reasons = array['aleatoria'], 'selección aleatoria en el servidor (configurable)');
+commit;
+update public.system_settings set value = '0.20' where key = 'audit.random_pct';
+select pg_temp.ok((select count(*) filter (where private.secure_random() < 0.2) between 1400 and 2600 from generate_series(1, 10000)), 'generador aleatorio seguro ~20%');

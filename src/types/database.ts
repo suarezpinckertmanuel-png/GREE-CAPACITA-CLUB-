@@ -14,6 +14,54 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_queue: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          reason: string
+          resolution: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          sale_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          reason: string
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          sale_id: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          reason?: string
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          sale_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_queue_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_logs: {
         Row: {
           action: string
@@ -314,6 +362,171 @@ export type Database = {
         }
         Relationships: []
       }
+      sale_items: {
+        Row: {
+          btu: number
+          created_at: string
+          id: string
+          inventory_item_id: string
+          product_id: string
+          sale_id: string
+          serial: string
+          voided: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          btu: number
+          created_at?: string
+          id?: string
+          inventory_item_id: string
+          product_id: string
+          sale_id: string
+          serial: string
+          voided?: boolean
+        }
+        Update: {
+          btu?: number
+          created_at?: string
+          id?: string
+          inventory_item_id?: string
+          product_id?: string
+          sale_id?: string
+          serial?: string
+          voided?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_items_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sale_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sale_items_inventory_item_id_fkey"
+            columns: ["inventory_item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sale_photos: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          sale_id: string
+          storage_path: string
+          uploaded_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          sale_id: string
+          storage_path: string
+          uploaded_by: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          sale_id?: string
+          storage_path?: string
+          uploaded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_photos_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales: {
+        Row: {
+          audit_reasons: string[]
+          created_at: string
+          customer_name: string | null
+          customer_phone: string | null
+          id: string
+          invoice_number: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          sale_date: string
+          status: Database["public"]["Enums"]["sale_status"]
+          status_reason: string | null
+          store_id: string
+          total_btu: number
+          units: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          audit_reasons?: string[]
+          created_at?: string
+          customer_name?: string | null
+          customer_phone?: string | null
+          id?: string
+          invoice_number?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sale_date: string
+          status?: Database["public"]["Enums"]["sale_status"]
+          status_reason?: string | null
+          store_id: string
+          total_btu: number
+          units: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          audit_reasons?: string[]
+          created_at?: string
+          customer_name?: string | null
+          customer_phone?: string | null
+          id?: string
+          invoice_number?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sale_date?: string
+          status?: Database["public"]["Enums"]["sale_status"]
+          status_reason?: string | null
+          store_id?: string
+          total_btu?: number
+          units?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_users: {
         Row: {
           created_at: string
@@ -415,6 +628,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_review_sale: {
+        Args: { p_action: string; p_reason?: string; p_sale_id: string }
+        Returns: Database["public"]["Tables"]["sales"]["Row"]
+      }
       admin_import_inventory: {
         Args: { p_file_name?: string; p_rows: Json }
         Returns: Json
@@ -458,10 +675,23 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      submit_sale: {
+        Args: {
+          p_customer_name?: string
+          p_customer_phone?: string
+          p_invoice_number?: string
+          p_photos?: Json
+          p_sale_date: string
+          p_serials: string[]
+          p_store_id: string
+        }
+        Returns: Database["public"]["Tables"]["sales"]["Row"]
+      }
     }
     Enums: {
       approval_status: "pendiente" | "aprobado" | "suspendido" | "rechazado"
       inventory_status: "disponible" | "vendido" | "bloqueado"
+      sale_status: "pendiente" | "en_auditoria" | "confirmado" | "rechazado"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -591,6 +821,7 @@ export const Constants = {
     Enums: {
       approval_status: ["pendiente", "aprobado", "suspendido", "rechazado"],
       inventory_status: ["disponible", "vendido", "bloqueado"],
+      sale_status: ["pendiente", "en_auditoria", "confirmado", "rechazado"],
     },
   },
 } as const
