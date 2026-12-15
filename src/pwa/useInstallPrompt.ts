@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
 /** Evento no estándar de Chrome/Android para ofrecer la instalación. */
 interface BeforeInstallPromptEvent extends Event {
@@ -15,7 +15,11 @@ function isStandalone() {
 }
 
 function isIos() {
-  return /iphone|ipad|ipod/i.test(navigator.userAgent)
+  // iPadOS se presenta como "Macintosh" pero tiene pantalla táctil.
+  return (
+    /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  )
 }
 
 export type InstallState =
@@ -28,41 +32,49 @@ export type InstallState =
   /** El navegador no ofrece instalación (o ya la rechazó). */
   | 'unavailable'
 
+// El navegador puede lanzar "beforeinstallprompt" antes de que React dibuje la
+// pantalla. Por eso lo escuchamos apenas se carga este archivo (desde main.tsx)
+// y lo guardamos aquí, para que cualquier pantalla pueda usarlo después.
+let deferred: BeforeInstallPromptEvent | null = null
+let installed = typeof window !== 'undefined' && isStandalone()
+const listeners = new Set<() => void>()
+const emit = () => listeners.forEach((l) => l())
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault()
+    deferred = e as BeforeInstallPromptEvent
+    emit()
+  })
+  window.addEventListener('appinstalled', () => {
+    installed = true
+    deferred = null
+    emit()
+  })
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+function getState(): InstallState {
+  if (installed) return 'installed'
+  if (deferred) return 'available'
+  return isIos() ? 'ios' : 'unavailable'
+}
+
+async function install() {
+  const event = deferred
+  if (!event) return
+  await event.prompt()
+  await event.userChoice
+  // El evento solo se puede usar una vez.
+  deferred = null
+  emit()
+}
+
 export function useInstallPrompt() {
-  const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null)
-  const [installed, setInstalled] = useState(isStandalone)
-
-  useEffect(() => {
-    const onPrompt = (e: Event) => {
-      e.preventDefault()
-      setDeferred(e as BeforeInstallPromptEvent)
-    }
-    const onInstalled = () => {
-      setInstalled(true)
-      setDeferred(null)
-    }
-    window.addEventListener('beforeinstallprompt', onPrompt)
-    window.addEventListener('appinstalled', onInstalled)
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt)
-      window.removeEventListener('appinstalled', onInstalled)
-    }
-  }, [])
-
-  const state: InstallState = installed
-    ? 'installed'
-    : deferred
-      ? 'available'
-      : isIos()
-        ? 'ios'
-        : 'unavailable'
-
-  async function install() {
-    if (!deferred) return
-    await deferred.prompt()
-    await deferred.userChoice
-    setDeferred(null)
-  }
-
+  const state = useSyncExternalStore(subscribe, getState, () => 'unavailable' as InstallState)
   return { state, install }
 }
