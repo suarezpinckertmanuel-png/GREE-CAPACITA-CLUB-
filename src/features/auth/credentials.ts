@@ -1,19 +1,24 @@
 /**
- * Ingreso con celular + contraseña sin proveedor de SMS.
+ * Ingreso con CI + contraseña sin proveedor de SMS ni correo.
  *
- * Supabase solo permite contraseña sin SMS en cuentas con correo electrónico, así que
- * cada celular se convierte en un "correo interno" que nunca recibe mensajes:
- *   +59171234567  →  59171234567@usuarios.gree-capacita.app
- * El usuario nunca lo ve: siempre escribe su celular.
- * IMPORTANTE: debe coincidir con supabase/functions/register/index.ts.
+ * Supabase solo permite contraseña en cuentas con correo electrónico, así que cada CI se
+ * convierte en un "correo interno" que nunca recibe mensajes. Para no guardar el CI en
+ * texto plano en el sistema de cuentas, se usa una huella (SHA-256) del CI normalizado:
+ *   CI 1234567  →  9f2c…(32 caracteres)@usuarios.gree-capacita.app
+ * El usuario nunca lo ve: siempre escribe su CI.
+ * IMPORTANTE: debe coincidir exactamente con supabase/functions/register/index.ts.
  */
 export const AUTH_EMAIL_DOMAIN = 'usuarios.gree-capacita.app'
 
 export const PASSWORD_MIN = 8
 export const PASSWORD_MAX = 72
 
-export function phoneToAuthEmail(e164: string): string {
-  return `${e164.replace(/\D/g, '')}@${AUTH_EMAIL_DOMAIN}`
+/** ci debe venir ya normalizado con normalizeCi(). */
+export async function ciToAuthEmail(ci: string): Promise<string> {
+  const data = new TextEncoder().encode(`gree-capacita:ci:${ci}`)
+  const digest = await crypto.subtle.digest('SHA-256', data)
+  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 32)}@${AUTH_EMAIL_DOMAIN}`
 }
 
 /** Devuelve un mensaje si la contraseña no cumple las reglas, o null si está bien. */

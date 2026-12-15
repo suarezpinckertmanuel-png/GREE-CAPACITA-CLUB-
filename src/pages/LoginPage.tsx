@@ -6,7 +6,8 @@ import { ErrorAlert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import { authErrorMessage } from '@/features/auth/authErrors'
-import { PASSWORD_MAX, PASSWORD_MIN, passwordProblem, phoneToAuthEmail } from '@/features/auth/credentials'
+import { normalizeCi } from '@/features/auth/ci'
+import { ciToAuthEmail, PASSWORD_MAX, PASSWORD_MIN, passwordProblem } from '@/features/auth/credentials'
 import { BOLIVIA_PREFIX, cleanLocalNumber, isValidBolivianMobile, toE164 } from '@/features/auth/phone'
 import { useAuth } from '@/features/auth/useAuth'
 import { supabase } from '@/lib/supabase'
@@ -14,15 +15,18 @@ import { supabase } from '@/lib/supabase'
 type Mode = 'login' | 'register'
 
 const registerErrors: Record<string, string> = {
-  already_registered: 'Ese número ya tiene una cuenta. Usa "Ingresar".',
+  ci_taken: 'Ese CI ya tiene una cuenta. Usa "Ingresar".',
+  phone_taken: 'Ese número de celular ya está registrado en otra cuenta.',
+  invalid_ci: 'El CI no es válido.',
   invalid_phone: 'El número de celular no es válido.',
   weak_password: 'La contraseña no cumple las reglas.',
 }
 
-/** Ingreso con número de celular + contraseña (sin SMS). */
+/** Ingreso con CI + contraseña (sin SMS). El celular se pide al crear la cuenta. */
 export function LoginPage() {
   const { status } = useAuth()
   const [mode, setMode] = useState<Mode>('login')
+  const [ciInput, setCiInput] = useState('')
   const [local, setLocal] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -34,13 +38,15 @@ export function LoginPage() {
   if (!supabase) return <ErrorAlert message="La app todavía no está conectada al servidor." />
   const client = supabase
 
+  const ci = normalizeCi(ciInput)
+  const ciIssue = ciInput.trim() && !ci ? 'Escribe solo el número del CI y, si tiene, su complemento (ej. 1234567-1B).' : null
   const phoneValid = isValidBolivianMobile(local)
   const passwordIssue = mode === 'register' && password ? passwordProblem(password) : null
   const confirmIssue = mode === 'register' && confirm && confirm !== password ? 'Las contraseñas no coinciden.' : null
   const canSubmit =
-    phoneValid &&
+    ci !== null &&
     password.length > 0 &&
-    (mode === 'login' || (!passwordProblem(password) && confirm === password))
+    (mode === 'login' || (phoneValid && !passwordProblem(password) && confirm === password))
 
   function switchMode(next: Mode) {
     setMode(next)
@@ -49,12 +55,13 @@ export function LoginPage() {
     setConfirm('')
   }
 
-  async function signIn(phone: string) {
-    const { error: err } = await client.auth.signInWithPassword({ email: phoneToAuthEmail(phone), password })
+  async function signIn(normalizedCi: string) {
+    const email = await ciToAuthEmail(normalizedCi)
+    const { error: err } = await client.auth.signInWithPassword({ email, password })
     if (err) {
       setError(
         isAuthError(err) && err.code === 'invalid_credentials'
-          ? 'Número o contraseña incorrectos.'
+          ? 'CI o contraseña incorrectos.'
           : authErrorMessage(err),
       )
       return false
@@ -64,13 +71,12 @@ export function LoginPage() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!canSubmit || busy) return
+    if (!canSubmit || !ci || busy) return
     setError(null)
     setBusy(true)
-    const phone = toE164(local)
     try {
       if (mode === 'register') {
-        const { error: err } = await client.functions.invoke('register', { body: { phone, password } })
+        const { error: err } = await client.functions.invoke('register', { body: { ci, phone: toE164(local), password } })
         if (err) {
           let code = ''
           if (err instanceof FunctionsHttpError) {
@@ -80,7 +86,7 @@ export function LoginPage() {
           return
         }
       }
-      await signIn(phone)
+      await signIn(ci)
       // Si sale bien, AuthProvider recibe la sesión y esta pantalla redirige al inicio.
     } finally {
       setBusy(false)
@@ -95,8 +101,8 @@ export function LoginPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{isRegister ? 'Crear cuenta' : 'Ingresar'}</h1>
         <p className="mt-1 text-sm text-slate-600">
           {isRegister
-            ? 'Usa tu número de celular y elige una contraseña.'
-            : 'Ingresa con tu número de celular y tu contraseña.'}
+            ? 'Usa tu carnet de identidad (CI), tu celular y elige una contraseña.'
+            : 'Ingresa con tu carnet de identidad (CI) y tu contraseña.'}
         </p>
       </div>
 
@@ -117,28 +123,52 @@ export function LoginPage() {
 
       <div className="space-y-4">
         <div>
-          <label htmlFor="phone" className="text-sm font-medium text-slate-700">
-            Número de celular
+          <label htmlFor="ci" className="text-sm font-medium text-slate-700">
+            Carnet de identidad (CI)
           </label>
-          <div className="mt-1.5 flex items-center rounded-xl border border-slate-300 bg-white focus-within:border-gree-blue focus-within:ring-2 focus-within:ring-gree-blue/20">
-            <span className="border-r border-slate-200 px-3 py-3.5 text-base text-slate-500">{BOLIVIA_PREFIX}</span>
-            <input
-              id="phone"
-              type="tel"
-              inputMode="numeric"
-              autoComplete="username"
-              placeholder="7XXXXXXX"
-              value={local}
-              onChange={(e) => setLocal(cleanLocalNumber(e.target.value))}
-              className="w-full rounded-r-xl bg-transparent px-3 py-3.5 text-lg tracking-wider outline-none"
-              aria-describedby="phone-help"
-              required
-            />
-          </div>
-          <p id="phone-help" className="mt-1.5 text-xs text-slate-500">
-            8 dígitos, empieza con 6 o 7.
+          <input
+            id="ci"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="characters"
+            placeholder="1234567"
+            maxLength={20}
+            value={ciInput}
+            onChange={(e) => setCiInput(e.target.value)}
+            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-3.5 text-lg tracking-wider outline-none focus:border-gree-blue focus:ring-2 focus:ring-gree-blue/20"
+            aria-describedby="ci-help"
+            required
+          />
+          <p id="ci-help" className={cn('mt-1.5 text-xs', ciIssue ? 'text-red-600' : 'text-slate-500')}>
+            {ciIssue ?? 'Solo el número. Si tu CI tiene complemento, escríbelo con guion: 1234567-1B.'}
           </p>
         </div>
+
+        {isRegister && (
+          <div>
+            <label htmlFor="phone" className="text-sm font-medium text-slate-700">
+              Número de celular
+            </label>
+            <div className="mt-1.5 flex items-center rounded-xl border border-slate-300 bg-white focus-within:border-gree-blue focus-within:ring-2 focus-within:ring-gree-blue/20">
+              <span className="border-r border-slate-200 px-3 py-3.5 text-base text-slate-500">{BOLIVIA_PREFIX}</span>
+              <input
+                id="phone"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                placeholder="7XXXXXXX"
+                value={local}
+                onChange={(e) => setLocal(cleanLocalNumber(e.target.value))}
+                className="w-full rounded-r-xl bg-transparent px-3 py-3.5 text-lg tracking-wider outline-none"
+                aria-describedby="phone-help"
+                required
+              />
+            </div>
+            <p id="phone-help" className="mt-1.5 text-xs text-slate-500">
+              8 dígitos, empieza con 6 o 7.
+            </p>
+          </div>
+        )}
 
         <div>
           <label htmlFor="password" className="text-sm font-medium text-slate-700">
