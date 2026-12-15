@@ -1,4 +1,8 @@
-import { CheckCircle2, CircleAlert, CircleDashed, Download, Share, type LucideIcon } from 'lucide-react'
+import { CheckCircle2, CircleAlert, CircleDashed, Download, LogIn, LogOut, Share, type LucideIcon } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { Button } from '@/components/ui/Button'
+import { formatPhone } from '@/features/auth/phone'
 import { useAuth } from '@/features/auth/useAuth'
 import { useSupabaseHealth } from '@/lib/useSupabaseHealth'
 import { cn } from '@/lib/utils'
@@ -30,7 +34,8 @@ function StatusRow({ tone, title, detail }: { tone: Tone; title: string; detail:
  * Se reemplazará por la Home del usuario (puntos, sellos, nivel) en la Fase 9.
  */
 export function HomePage() {
-  const { status } = useAuth()
+  const { status, user, signOut } = useAuth()
+  const [signingOut, setSigningOut] = useState(false)
   const { state: installState, install } = useInstallPrompt()
 
   const health = useSupabaseHealth()
@@ -47,10 +52,12 @@ export function HomePage() {
 
   const session =
     status === 'signed-in'
-      ? 'Sesión iniciada.'
-      : status === 'unconfigured'
-        ? 'Disponible cuando el servidor esté configurado (Fase 4).'
-        : 'Sin sesión. El ingreso por SMS llega en la Fase 4.'
+      ? `Sesión iniciada con ${user?.phone ? formatPhone(`+${user.phone.replace(/^\+/, '')}`) : 'tu celular'}.`
+      : status === 'loading'
+        ? 'Comprobando sesión…'
+        : status === 'unconfigured'
+          ? 'Disponible cuando el servidor esté configurado.'
+          : 'Sin sesión.'
 
   return (
     <div className="space-y-6">
@@ -81,6 +88,31 @@ export function HomePage() {
           <StatusRow tone={status === 'signed-in' ? 'ok' : 'pending'} title="Inicio de sesión" detail={session} />
         </ul>
       </section>
+
+      {status === 'signed-out' && (
+        <Link
+          to="/ingresar"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-gree-blue px-4 py-3.5 text-base font-semibold text-white active:opacity-90"
+        >
+          <LogIn className="size-5" aria-hidden />
+          Ingresar con mi celular
+        </Link>
+      )}
+
+      {status === 'signed-in' && (
+        <Button
+          variant="outline"
+          loading={signingOut}
+          onClick={async () => {
+            setSigningOut(true)
+            await signOut()
+            setSigningOut(false)
+          }}
+        >
+          <LogOut className="size-5" aria-hidden />
+          Cerrar sesión
+        </Button>
+      )}
 
       {installState === 'available' && (
         <button
