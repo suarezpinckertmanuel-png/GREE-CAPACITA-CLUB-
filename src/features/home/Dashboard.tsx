@@ -1,4 +1,4 @@
-import { ChevronRight, Clock3, Gift, Plus, Receipt, ShieldCheck, Sparkles, Trophy } from 'lucide-react'
+import { ChevronRight, Clock3, Gift, Plus, Receipt, ShieldCheck, ShoppingBag, Sparkles, Trophy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { PointsSummaryCard } from '@/features/points/PointsSummaryCard'
@@ -8,6 +8,7 @@ import type { Profile } from '@/features/profile/types'
 import { saleBadge, saleStatusLabels, type SaleStatus } from '@/features/sales/types'
 import { useCanRegisterSales } from '@/features/sales/useCanRegisterSales'
 import { usePermission } from '@/features/profile/usePermission'
+import { retailLevelLabels } from '@/features/retail/types'
 import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 
@@ -53,6 +54,7 @@ export function Dashboard({ profile, isAdmin }: { profile: Profile; isAdmin: boo
   const canRegister = useCanRegisterSales()
   const canRewards = usePermission('rewards.view')
   const canRanking = usePermission('rankings.view')
+  const canRetail = usePermission('retail.checkin')
   const firstName = profile.full_name.split(/\s+/)[0]
 
   return (
@@ -92,6 +94,7 @@ export function Dashboard({ profile, isAdmin }: { profile: Profile; isAdmin: boo
         </Link>
       )}
 
+      {canRetail && <RetailCard />}
       {canRanking && <RankingCard />}
       {canRegister && <ActivitySection userId={profile.id} />}
       <UpcomingRewards userId={profile.id} />
@@ -275,6 +278,45 @@ function RankingCard() {
           {state === 'none'
             ? 'Aún no sumas equipos confirmados esta semana'
             : `Vas en el puesto #${state.position} con ${state.units} equipo${state.units === 1 ? '' : 's'}`}
+        </span>
+      </span>
+      <ChevronRight className="size-5 text-slate-400" aria-hidden />
+    </Link>
+  )
+}
+
+/** Retail: nivel de la tienda y si falta el check-in de la semana. */
+function RetailCard() {
+  const [s, setS] = useState<{ level: string | null; checkin: string | null; demos: number; max: number; stores: number } | null>(null)
+  useEffect(() => {
+    if (!supabase) return
+    let active = true
+    void supabase.rpc('retail_store_summary').then(({ data, error }) => {
+      if (!active || error || !data) return
+      const first = data[0]
+      setS({
+        level: first?.level ?? null,
+        checkin: first?.checkin_status ?? null,
+        demos: first?.demos_this_week ?? 0,
+        max: first?.demo_max_per_week ?? 3,
+        stores: data.length,
+      })
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+  if (!s) return null
+  const levelText = s.level ? retailLevelLabels[s.level] : 'Sin nivel'
+  return (
+    <Link to="/retail" className="flex items-center gap-3 rounded-xl border border-slate-200 p-4 active:bg-slate-50">
+      <ShoppingBag className="size-6 shrink-0 text-gree-blue" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">Retail · {levelText}</span>
+        <span className="block text-xs text-slate-600">
+          {s.stores === 0
+            ? 'Pide a Mainter que te vincule a tu tienda'
+            : `${s.checkin ? 'Check-in de la semana hecho' : 'Falta el check-in de esta semana (+2 pts)'} · Demos ${s.demos}/${s.max}`}
         </span>
       </span>
       <ChevronRight className="size-5 text-slate-400" aria-hidden />

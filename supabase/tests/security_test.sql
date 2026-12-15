@@ -128,7 +128,7 @@ insert into public.store_users (store_id, user_id) select id, 'aaaaaaaa-0000-000
 delete from public.role_permissions where role_code='tecnico_instalador' and permission_code='rewards.view';
 commit;
 select pg_temp.ok((select count(*)=1 from public.store_users), 'admin vincula usuario a tienda');
-select pg_temp.ok((select count(*)=0 from public.role_permissions where permission_code='rewards.view'), 'admin quita un permiso');
+select pg_temp.ok((select count(*)=0 from public.role_permissions where permission_code='rewards.view' and role_code='tecnico_instalador'), 'admin quita un permiso');
 begin; select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
 select pg_temp.ok((select count(*)=1 from public.store_users), 'A ve su vínculo con la tienda');
 select pg_temp.fails($$insert into public.role_permissions values ('vendedor_tienda','sales.register')$$, 'A se agrega permisos');
@@ -662,3 +662,91 @@ select pg_temp.ok(private.close_week(current_setting('t.wk')::date - 21), 'seman
 select pg_temp.ok((select count(*) = 2 from public.weekly_rankings where week_start = current_setting('t.wk')::date - 21 and is_winner and rank_position = 1 and units = 3), 'empate en el primer lugar: ambos ganan la semana');
 select pg_temp.fails($$select private.close_week(private.week_of(now()))$$, 'la semana en curso no se puede cerrar');
 select pg_temp.ok(private.short_name('  juan   ') = 'Juan' and private.short_name('ana maría') = 'Ana M.', 'nombre abreviado');
+
+-- =====================================================================
+-- Fase 12: Retail
+-- =====================================================================
+\set R '''f3000000-0000-0000-0000-000000000008'''
+\set R2 '''f4000000-0000-0000-0000-000000000009'''
+insert into auth.users values (:R), (:R2);
+insert into public.profiles (id,full_name,ci,city,phone,role_code,status) values
+  (:R,'Rosa Retail','7000001','La Paz','+59177000001','socio_retail','aprobado'),
+  (:R2,'Raúl Retail','7000002','La Paz','+59177000002','socio_retail','aprobado');
+insert into public.store_users (store_id, user_id) select id, :R from public.stores where code='S1';
+insert into public.store_users (store_id, user_id) select id, :R2 from public.stores where code='S1';
+insert into public.stores (code,name,city) values ('R12','Tienda Doce','Sucre');
+select set_config('t.s1', (select id::text from public.stores where code='S1'), false);
+select set_config('t.s3', (select id::text from public.stores where code='R12'), false);
+select pg_temp.ok((select count(*) = 7 from public.role_permissions where role_code = 'socio_retail'), 'socio retail recibe permisos de check-in, demos y puntos');
+
+begin; select pg_temp.as_user(:R);
+insert into storage.objects (bucket_id, name, owner_id) values
+  ('retail-photos', 'f3000000-0000-0000-0000-000000000008/c1.jpg', 'f3000000-0000-0000-0000-000000000008'),
+  ('retail-photos', 'f3000000-0000-0000-0000-000000000008/c2.jpg', 'f3000000-0000-0000-0000-000000000008');
+select pg_temp.fails($$insert into storage.objects (bucket_id, name, owner_id) values ('retail-photos', 'f0000000-0000-0000-0000-000000000005/x.jpg', 'f3000000-0000-0000-0000-000000000008')$$, 'no sube fotos a carpeta ajena');
+select pg_temp.fails($$select public.submit_checkin(current_setting('t.s1')::uuid)$$, 'check-in sin foto rechazado');
+select pg_temp.fails($$select public.submit_checkin(current_setting('t.s1')::uuid, 'f0000000-0000-0000-0000-000000000005/a.jpg')$$, 'check-in con foto ajena rechazado');
+select pg_temp.fails($$select public.submit_checkin(current_setting('t.s3')::uuid, 'f3000000-0000-0000-0000-000000000008/c1.jpg')$$, 'check-in en tienda no vinculada rechazado');
+select set_config('t.c1', (public.submit_checkin(current_setting('t.s1')::uuid, 'f3000000-0000-0000-0000-000000000008/c1.jpg', 'Exhibición nueva')).id::text, false);
+select pg_temp.fails($$select public.submit_checkin(current_setting('t.s1')::uuid, 'f3000000-0000-0000-0000-000000000008/c2.jpg')$$, 'doble check-in en la misma semana rechazado');
+select pg_temp.fails($$update public.retail_checkins set status = 'confirmado'$$, 'usuario no confirma su propio check-in');
+commit;
+begin; select pg_temp.as_user(:R2);
+insert into storage.objects (bucket_id, name, owner_id) values ('retail-photos', 'f4000000-0000-0000-0000-000000000009/r.jpg', 'f4000000-0000-0000-0000-000000000009');
+select pg_temp.fails($$select public.submit_checkin(current_setting('t.s1')::uuid, 'f4000000-0000-0000-0000-000000000009/r.jpg')$$, 'otro socio de la misma tienda no repite check-in semanal');
+select pg_temp.ok((select count(*) = 0 from public.retail_checkins), 'otro usuario no ve check-ins ajenos');
+commit;
+select pg_temp.ok(pg_temp.pts(:R) = 0, 'check-in pendiente no da puntos');
+
+begin; select pg_temp.as_user(:T);
+select pg_temp.fails($$select public.submit_checkin('00000000-0000-0000-0000-000000000000', null)$$, 'técnico (sin permiso retail) no hace check-in');
+select pg_temp.fails($$select * from public.retail_store_summary()$$, 'técnico no ve resumen Retail');
+commit;
+
+begin; select pg_temp.as_user(:M);
+select pg_temp.fails($$select public.admin_review_retail('checkin', current_setting('t.c1')::uuid, 'rechazar', 'no')$$, 'rechazo exige motivo');
+select public.admin_review_retail('checkin', current_setting('t.c1')::uuid, 'confirmar');
+select pg_temp.fails($$select public.admin_review_retail('checkin', current_setting('t.c1')::uuid, 'confirmar')$$, 'check-in no se confirma dos veces');
+commit;
+select pg_temp.ok(pg_temp.pts(:R) = 2 and (select count(*) = 1 from public.points_ledger where user_id = :R and type = 'retail_checkin' and amount = 2), 'check-in confirmado: +2 puntos en el ledger');
+
+-- Demos
+begin; select pg_temp.as_user(:R);
+select pg_temp.fails($$select public.submit_demo(current_setting('t.s1')::uuid, current_date + 1)$$, 'demo con fecha futura rechazada');
+select pg_temp.fails($$select public.submit_demo(current_setting('t.s1')::uuid, current_date - 30)$$, 'demo muy antigua rechazada');
+select set_config('t.d1', (public.submit_demo(current_setting('t.s1')::uuid, current_date, 'Cliente Uno')).id::text, false);
+select public.submit_demo(current_setting('t.s1')::uuid, current_date, 'Cliente Dos');
+select set_config('t.d3', (public.submit_demo(current_setting('t.s1')::uuid, current_date, 'Cliente Tres')).id::text, false);
+select pg_temp.fails($$select public.submit_demo(current_setting('t.s1')::uuid, current_date, 'Cliente Cuatro')$$, 'límite de 3 demos por semana');
+select pg_temp.ok((select demos_this_week = 3 and checkin_status = 'confirmado' from public.retail_store_summary() where store_id = current_setting('t.s1')::uuid), 'resumen Retail: demos de la semana y check-in');
+commit;
+begin; select pg_temp.as_user(:M);
+select public.admin_review_retail('demo', current_setting('t.d3')::uuid, 'rechazar', 'No hay evidencia de la demo');
+select public.admin_review_retail('demo', current_setting('t.d1')::uuid, 'confirmar');
+commit;
+select pg_temp.ok(pg_temp.pts(:R) = 5, 'demo confirmada: +3 puntos');
+begin; select pg_temp.as_user(:R);
+select pg_temp.ok((public.submit_demo(current_setting('t.s1')::uuid, current_date, 'Cliente Cuatro')).id is not null, 'demo rechazada libera un lugar en la semana');
+commit;
+
+-- Demo que termina en venta confirmada (+2)
+select set_config('t.confsale', (select id::text from public.sales where status = 'confirmado' and store_id = current_setting('t.s1')::uuid order by created_at limit 1), false);
+select set_config('t.pendsale', coalesce((select id::text from public.sales where status <> 'confirmado' limit 1), '00000000-0000-0000-0000-000000000000'), false);
+begin; select pg_temp.as_user(:M);
+select pg_temp.fails($$select public.admin_link_demo_sale(current_setting('t.d3')::uuid, current_setting('t.confsale')::uuid)$$, 'demo rechazada no recibe bono de venta');
+select pg_temp.fails($$select public.admin_link_demo_sale(current_setting('t.d1')::uuid, current_setting('t.pendsale')::uuid)$$, 'venta no confirmada no da bono');
+select public.admin_link_demo_sale(current_setting('t.d1')::uuid, current_setting('t.confsale')::uuid);
+select pg_temp.fails($$select public.admin_link_demo_sale(current_setting('t.d1')::uuid, current_setting('t.confsale')::uuid)$$, 'bono de venta no se repite');
+commit;
+select pg_temp.ok(pg_temp.pts(:R) = 7, 'demo con venta confirmada: +2 adicionales');
+
+begin; select pg_temp.as_user(:R);
+select pg_temp.fails($$select public.admin_review_retail('demo', current_setting('t.d1')::uuid, 'confirmar')$$, 'socio no usa revisión de Mainter');
+select pg_temp.fails($$select public.admin_link_demo_sale(current_setting('t.d1')::uuid, current_setting('t.confsale')::uuid)$$, 'socio no vincula ventas');
+select pg_temp.ok((select level is not null and units_window >= 10 from public.retail_store_summary() where store_id = current_setting('t.s1')::uuid), 'nivel Retail calculado por unidades en 90 días');
+select pg_temp.ok((select count(*) >= 1 from public.retail_ranking()) and (select bool_or(is_mine) from public.retail_ranking()), 'ranking Retail de tiendas con la propia marcada');
+commit;
+select pg_temp.ok(private.retail_level(9) is null and private.retail_level(10) = 'bronze' and private.retail_level(30) = 'silver' and private.retail_level(60) = 'gold', 'niveles Bronze 10, Silver 30, Gold 60');
+begin; set local role anon;
+select pg_temp.fails($$select * from public.retail_ranking()$$, 'sin sesión no ve ranking Retail');
+commit;

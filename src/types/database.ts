@@ -427,6 +427,104 @@ export type Database = {
         }
         Relationships: []
       }
+      retail_demos: {
+        Row: {
+          created_at: string
+          id: string
+          notes: string | null
+          photo_path: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["retail_status"]
+          status_reason: string | null
+          store_id: string
+          user_id: string
+          week_start: string
+          customer_name: string | null
+          demo_date: string
+          sale_id: string | null
+          sale_linked_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          notes?: string | null
+          photo_path?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["retail_status"]
+          status_reason?: string | null
+          store_id: string
+          user_id: string
+          week_start: string
+          customer_name?: string | null
+          demo_date: string
+          sale_id?: string | null
+          sale_linked_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          notes?: string | null
+          photo_path?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["retail_status"]
+          status_reason?: string | null
+          store_id?: string
+          user_id?: string
+          week_start?: string
+          customer_name?: string | null
+          demo_date?: string
+          sale_id?: string | null
+          sale_linked_at?: string | null
+        }
+        Relationships: []
+      }
+      retail_checkins: {
+        Row: {
+          created_at: string
+          id: string
+          notes: string | null
+          photo_path: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["retail_status"]
+          status_reason: string | null
+          store_id: string
+          user_id: string
+          week_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          notes?: string | null
+          photo_path?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["retail_status"]
+          status_reason?: string | null
+          store_id: string
+          user_id: string
+          week_start: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          notes?: string | null
+          photo_path?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["retail_status"]
+          status_reason?: string | null
+          store_id?: string
+          user_id?: string
+          week_start?: string
+        }
+        Relationships: []
+      }
       permissions: {
         Row: {
           code: string
@@ -1010,6 +1108,53 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_link_demo_sale: {
+        Args: { p_demo_id: string; p_sale_id: string }
+        Returns: Database["public"]["Tables"]["retail_demos"]["Row"]
+      }
+      admin_review_retail: {
+        Args: { p_action: string; p_id: string; p_kind: string; p_reason?: string }
+        Returns: Json
+      }
+      retail_ranking: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          rank_position: number
+          store_id: string
+          store_name: string
+          city: string
+          units_loaded: number
+          units_confirmed: number
+          pct: number
+          level: string | null
+          is_mine: boolean
+          formula: string
+        }[]
+      }
+      retail_store_summary: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          store_id: string
+          store_name: string
+          city: string
+          units_window: number
+          window_days: number
+          level: string | null
+          next_level: string | null
+          next_level_units: number | null
+          checkin_status: string | null
+          demos_this_week: number
+          demo_max_per_week: number
+        }[]
+      }
+      submit_checkin: {
+        Args: { p_notes?: string; p_photo_path?: string; p_store_id: string }
+        Returns: Database["public"]["Tables"]["retail_checkins"]["Row"]
+      }
+      submit_demo: {
+        Args: { p_customer_name?: string; p_demo_date: string; p_notes?: string; p_photo_path?: string; p_store_id: string }
+        Returns: Database["public"]["Tables"]["retail_demos"]["Row"]
+      }
       admin_close_due_weeks: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -1126,6 +1271,7 @@ export type Database = {
     Enums: {
       approval_status: "pendiente" | "aprobado" | "suspendido" | "rechazado"
       inventory_status: "disponible" | "vendido" | "bloqueado"
+      retail_status: "pendiente" | "confirmado" | "rechazado"
       redemption_status: "solicitado" | "aprobado" | "preparado" | "entregado" | "rechazado" | "cancelado"
       sale_status: "pendiente" | "en_auditoria" | "confirmado" | "rechazado"
       user_level: "registrado" | "verificado" | "embajador"
@@ -1258,6 +1404,7 @@ export const Constants = {
     Enums: {
       approval_status: ["pendiente", "aprobado", "suspendido", "rechazado"],
       inventory_status: ["disponible", "vendido", "bloqueado"],
+      retail_status: ["pendiente", "confirmado", "rechazado"],
       redemption_status: ["solicitado", "aprobado", "preparado", "entregado", "rechazado", "cancelado"],
       sale_status: ["pendiente", "en_auditoria", "confirmado", "rechazado"],
       user_level: ["registrado", "verificado", "embajador"],
