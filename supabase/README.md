@@ -5,6 +5,7 @@ Esta carpeta guarda **cómo debe ser** la base de datos. Nada aquí es secreto.
 | Carpeta / archivo | Para qué sirve |
 | --- | --- |
 | `migrations/` | Cambios de la base de datos (tablas, reglas de seguridad RLS, funciones). Cada archivo es un paso numerado por fecha y **nunca se edita** una vez publicado: los cambios nuevos van en archivos nuevos. |
+| `functions/` | Funciones del servidor (Edge Functions). `register`: crea cuentas con CI + celular + contraseña. |
 | `tests/` | Pruebas de seguridad que se ejecutan en un PostgreSQL local desechable: `npm run test:db`. |
 | `pending/` | Cambios preparados pero **no aplicados** todavía (se explica en cada archivo). |
 | `config.jsonc` | Configuración para probar Supabase en una computadora (desarrollo local). No afecta al proyecto real. |
