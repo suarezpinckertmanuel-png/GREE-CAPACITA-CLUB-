@@ -95,7 +95,7 @@ export function HomePage() {
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-gree-blue px-4 py-3.5 text-base font-semibold text-white active:opacity-90"
         >
           <LogIn className="size-5" aria-hidden />
-          Ingresar con mi celular
+          Ingresar o crear cuenta
         </Link>
       )}
 
