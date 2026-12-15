@@ -484,3 +484,7 @@ select public.admin_deliver_milestone((select id from public.milestone_achieveme
 commit;
 select pg_temp.ok((select delivered_at is not null from public.milestone_achievements a join public.milestones m on m.id = a.milestone_id where a.user_id = :T and m.stamps_required = 5), 'Mainter administra hitos y marca premio entregado');
 update public.system_settings set value = '0.20' where key = 'audit.random_pct';
+
+-- Fase 9: números en formato boliviano en las descripciones del historial
+select pg_temp.ok(private.fmt_num(84000) = '84.000' and private.fmt_num(1.50) = '1,5' and private.fmt_num(10.00) = '10' and private.fmt_num(-1234567.25) = '-1.234.567,25' and private.fmt_num(0) = '0', 'formato de números boliviano');
+select pg_temp.ok((select count(*) > 0 from public.points_ledger where type = 'sale' and description like '%.000 BTU × %') and not exists (select 1 from public.points_ledger where type = 'sale' and description ~ '\d{5} BTU'), 'historial de puntos usa "12.000 BTU"');

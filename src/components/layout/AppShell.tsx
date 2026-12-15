@@ -1,10 +1,11 @@
 import { Outlet } from 'react-router'
 import greeLogo from '@/assets/brand/gree-logo-color.png'
 import mainterLogo from '@/assets/brand/mainter-logo-color.png'
+import { BottomNav } from './BottomNav'
 
 /**
  * Estructura base de la app para usuarios (mobile-first).
- * La navegación inferior se añadirá cuando existan las secciones reales (Fase 9).
+ * Usuarios aprobados ven además la navegación inferior (Fase 9).
  */
 export function AppShell() {
   return (
@@ -20,6 +21,7 @@ export function AppShell() {
         <span className="text-xs text-slate-500">Un programa respaldado por</span>
         <img src={mainterLogo} alt="Mainter Proyectos" width={480} height={122} className="h-8 w-auto" />
       </footer>
+      <BottomNav />
     </div>
   )
 }

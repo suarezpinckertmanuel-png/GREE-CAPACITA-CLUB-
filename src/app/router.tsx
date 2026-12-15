@@ -16,10 +16,10 @@ import { MyPointsPage } from '@/pages/points/MyPointsPage'
 import { MySalesPage } from '@/pages/sales/MySalesPage'
 import { RegisterSalePage } from '@/pages/sales/RegisterSalePage'
 import { RequireAuth } from '@/features/auth/RequireAuth'
+import { ProfilePage } from '@/pages/ProfilePage'
 
 /**
- * Rutas de la app. Las secciones de usuario (/registrar, /historial, /premios,
- * /perfil) y el panel de Mainter (/admin) se añaden en sus fases.
+ * Rutas de la app. Premios (/premios) y ranking se añaden en sus fases.
  */
 export const router = createBrowserRouter([
   {
@@ -41,6 +41,14 @@ export const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <MyPointsPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: 'perfil',
+        element: (
+          <RequireAuth>
+            <ProfilePage />
           </RequireAuth>
         ),
       },
