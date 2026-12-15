@@ -1,0 +1,24 @@
+# Revisión automática: comprueba que la app compile y pase el lint
+# en cada cambio. Si algo falla, GitHub lo marca en rojo.
+name: Revisión de código
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build

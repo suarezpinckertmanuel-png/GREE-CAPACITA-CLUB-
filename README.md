@@ -27,7 +27,14 @@ src/
   styles/         Estilos globales e identidad visual
   types/          Tipos de la base de datos (se generan desde Supabase)
 public/           Íconos y archivos estáticos
+supabase/         Base de datos: cambios (migrations/) y configuración local
+.github/workflows Revisión automática del código y publicación de la base de datos
 ```
+
+## Automatizaciones (GitHub Actions)
+
+- **Revisión de código** (`ci.yml`): en cada cambio comprueba que la app compile y pase el lint.
+- **Base de datos (Supabase)** (`supabase-deploy.yml`): opcional, se ejecuta a mano para aplicar `supabase/migrations/` al proyecto real (necesita secretos en GitHub). Ver `supabase/README.md`.
 
 ## Comandos
 
@@ -41,7 +48,7 @@ npm run preview    # probar la versión de producción (incluye la PWA)
 
 ## Variables de entorno
 
-Copia `.env.example` como `.env.local` y completa los valores de Supabase. **Solo claves públicas**: nunca la clave `service_role` / `secret`. La app detecta y rechaza una clave secreta pegada por error.
+La versión publicada usa `.env.production`, que contiene solo la URL y la clave **pública** del proyecto de Supabase. Para usar otro proyecto en tu computadora, copia `.env.example` como `.env.local`. **Solo claves públicas**: nunca la clave `service_role` / `secret`. La app detecta y rechaza una clave secreta pegada por error.
 
 ## Seguridad
 
