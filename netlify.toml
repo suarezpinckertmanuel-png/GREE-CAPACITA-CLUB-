@@ -24,6 +24,9 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(self), geolocation=(), microphone=(), payment=()"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    Cross-Origin-Opener-Policy = "same-origin"
+    # Qué puede cargar la app: solo sus propios archivos y el servidor de Supabase.
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://oeodidozzjcjthskzfhv.supabase.co; connect-src 'self' https://oeodidozzjcjthskzfhv.supabase.co wss://oeodidozzjcjthskzfhv.supabase.co; font-src 'self' data:; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
 
 # El Service Worker y el manifiesto nunca se guardan en caché del navegador,
 # para que las actualizaciones lleguen enseguida.

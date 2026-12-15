@@ -20,6 +20,7 @@ const registerErrors: Record<string, string> = {
   invalid_ci: 'El CI no es válido.',
   invalid_phone: 'El número de celular no es válido.',
   weak_password: 'La contraseña no cumple las reglas.',
+  too_many: 'Se crearon demasiadas cuentas desde esta conexión. Espera una hora e inténtalo de nuevo.',
 }
 
 /** Ingreso con CI + contraseña (sin SMS). El celular se pide al crear la cuenta. */

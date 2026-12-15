@@ -1,5 +1,7 @@
-# Revisión automática: comprueba que la app compile y pase el lint
-# en cada cambio. Si algo falla, GitHub lo marca en rojo.
+# Revisión automática en cada cambio. Si algo falla, GitHub lo marca en rojo:
+# - la app compila y pasa el lint;
+# - las dependencias que llegan a los usuarios no tienen fallas de seguridad conocidas;
+# - las pruebas de seguridad de la base de datos (RLS, permisos, puntos...) pasan.
 name: Revisión de código
 
 on:
@@ -22,3 +24,12 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+      - run: npm audit --omit=dev --audit-level=moderate
+
+  db-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # PostgreSQL ya viene instalado en las máquinas de GitHub; el script crea
+      # una base temporal, aplica todas las migraciones y corre las pruebas.
+      - run: bash scripts/test-db.sh

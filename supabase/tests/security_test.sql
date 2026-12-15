@@ -903,3 +903,57 @@ commit;
 begin; set local role anon;
 select pg_temp.fails($$select public.admin_run_auto_confirm()$$, 'sin sesión no ejecuta procesos');
 commit;
+
+-- =====================================================================
+-- Fase 15: controles generales de seguridad
+-- =====================================================================
+select pg_temp.ok((select count(*) = 0 from pg_tables where schemaname = 'public' and not rowsecurity), 'todas las tablas públicas tienen RLS');
+select pg_temp.ok((select count(*) = 0 from information_schema.role_table_grants g
+  where g.table_schema = 'public' and g.grantee = 'anon'), 'sin sesión no tiene permisos sobre ninguna tabla');
+select pg_temp.ok((select count(*) = 0 from information_schema.role_table_grants g
+  where g.table_schema = 'public' and g.grantee = 'authenticated' and g.privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')
+    and g.table_name in ('audit_logs', 'points_ledger', 'stamp_ledger', 'user_balances', 'sales', 'sale_items', 'redemptions',
+                         'weekly_rankings', 'weekly_periods', 'automation_runs', 'milestone_achievements',
+                         'retail_checkins', 'retail_demos', 'audit_queue')),
+  'puntos, sellos, ventas, canjes y auditoría solo cambian por funciones del servidor');
+select pg_temp.ok(not has_table_privilege('authenticated', 'public.system_settings', 'UPDATE'), 'parámetros solo cambian con la función');
+begin; select pg_temp.as_user(:M);
+select pg_temp.fails($$insert into public.system_settings (key, value, description) values ('x.y', '1', 'x')$$, 'ni Mainter crea parámetros directo');
+with d as (delete from public.system_settings where key = 'audit.random_pct' returning 1) select pg_temp.ok(count(*) = 0, 'ni Mainter borra parámetros') from d;
+commit;
+select pg_temp.ok((select count(*) = 0 from information_schema.role_table_grants g
+  where g.table_schema = 'public' and g.grantee in ('anon', 'authenticated') and g.privilege_type = 'TRUNCATE'), 'nadie de la app puede vaciar tablas');
+select pg_temp.ok((select count(*) = 0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname in ('public', 'private') and p.prosecdef
+    and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')),
+  'toda función con privilegios fija search_path');
+select pg_temp.ok((select count(*) = 0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')), 'sin sesión no ejecuta ninguna función');
+select pg_temp.ok((select count(*) = 0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'private' and has_function_privilege('anon', p.oid, 'EXECUTE')), 'sin sesión no ejecuta funciones internas');
+select pg_temp.ok((select count(*) = 0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'private' and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+    and p.proname not in ('is_admin', 'is_approved', 'has_permission', 'linked_to_store', 'valid_retail_photo')),
+  'usuarios solo ejecutan las funciones internas que usan las reglas RLS');
+select pg_temp.ok((select count(*) = 0 from storage.buckets where public and id <> 'reward-images'), 'fotos de ventas y Retail en almacenamiento privado');
+select pg_temp.ok((select count(*) = 0 from information_schema.columns
+  where table_schema = 'public' and data_type in ('real', 'double precision')), 'ningún dato usa FLOAT (puntos en NUMERIC)');
+
+-- Límite de registros
+select pg_temp.ok(public.register_throttle(repeat('a', 64)), 'registro permitido bajo el límite');
+update public.system_settings set value = '3' where key = 'security.register_max_per_ip_hour';
+select public.register_throttle(repeat('a', 64)); select public.register_throttle(repeat('a', 64));
+select pg_temp.ok(not public.register_throttle(repeat('a', 64)), 'cuarto registro por hora desde la misma conexión bloqueado');
+select pg_temp.ok(public.register_throttle(repeat('b', 64)), 'otra conexión sí puede registrarse');
+update public.system_settings set value = '4' where key = 'security.register_max_global_hour';
+select pg_temp.ok(not public.register_throttle(repeat('c', 64)), 'freno global de registros por hora');
+select pg_temp.fails($$select public.register_throttle('corto')$$, 'huella inválida rechazada');
+update public.system_settings set value = '200' where key = 'security.register_max_global_hour';
+insert into private.register_counters (ip_hash, hour_start, attempts) values (repeat('d', 64), date_trunc('hour', now()) - interval '1 hour', 99);
+select pg_temp.ok(public.register_throttle(repeat('d', 64)), 'el límite se renueva cada hora');
+select pg_temp.ok(not has_function_privilege('anon', 'public.register_throttle(text)', 'EXECUTE') and not has_function_privilege('authenticated', 'public.register_throttle(text)', 'EXECUTE')
+  and has_function_privilege('service_role', 'public.register_throttle(text)', 'EXECUTE'), 'solo el servidor usa el límite de registros');
+begin; select pg_temp.as_user(:A);
+select pg_temp.fails($$select public.register_throttle(repeat('f', 64))$$, 'participante no llama al límite de registros');
+select pg_temp.fails($$select * from private.register_counters$$, 'participante no ve intentos de registro');
+commit;
