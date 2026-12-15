@@ -266,6 +266,167 @@ export type Database = {
         }
         Relationships: []
       }
+      redemption_events: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          note: string | null
+          redemption_id: string
+          seq: number
+          status: Database["public"]["Enums"]["redemption_status"]
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          redemption_id: string
+          seq?: number
+          status: Database["public"]["Enums"]["redemption_status"]
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          redemption_id?: string
+          seq?: number
+          status?: Database["public"]["Enums"]["redemption_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "redemption_events_redemption_id_fkey"
+            columns: ["redemption_id"]
+            isOneToOne: false
+            referencedRelation: "redemptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      redemptions: {
+        Row: {
+          created_at: string
+          delivered_at: string | null
+          id: string
+          points_total: number
+          points_unit: number
+          quantity: number
+          reward_id: string
+          reward_name: string
+          status: Database["public"]["Enums"]["redemption_status"]
+          status_reason: string | null
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+          user_note: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          delivered_at?: string | null
+          id?: string
+          points_total: number
+          points_unit: number
+          quantity: number
+          reward_id: string
+          reward_name: string
+          status?: Database["public"]["Enums"]["redemption_status"]
+          status_reason?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+          user_note?: string | null
+        }
+        Update: {
+          created_at?: string
+          delivered_at?: string | null
+          id?: string
+          points_total?: number
+          points_unit?: number
+          quantity?: number
+          reward_id?: string
+          reward_name?: string
+          status?: Database["public"]["Enums"]["redemption_status"]
+          status_reason?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+          user_note?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "redemptions_reward_id_fkey"
+            columns: ["reward_id"]
+            isOneToOne: false
+            referencedRelation: "reward_catalog"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "redemptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reward_catalog: {
+        Row: {
+          available_from: string | null
+          available_until: string | null
+          category: string | null
+          created_at: string
+          description: string | null
+          id: string
+          image_path: string | null
+          is_active: boolean
+          max_per_user: number | null
+          min_level: Database["public"]["Enums"]["user_level"] | null
+          name: string
+          points_cost: number
+          sort_order: number
+          stock: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          available_from?: string | null
+          available_until?: string | null
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          image_path?: string | null
+          is_active?: boolean
+          max_per_user?: number | null
+          min_level?: Database["public"]["Enums"]["user_level"] | null
+          name: string
+          points_cost: number
+          sort_order?: number
+          stock?: number | null
+          updated_at?: string
+        }
+        Update: {
+          available_from?: string | null
+          available_until?: string | null
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          image_path?: string | null
+          is_active?: boolean
+          max_per_user?: number | null
+          min_level?: Database["public"]["Enums"]["user_level"] | null
+          name?: string
+          points_cost?: number
+          sort_order?: number
+          stock?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       permissions: {
         Row: {
           code: string
@@ -849,6 +1010,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_update_redemption: {
+        Args: { p_action: string; p_note?: string; p_redemption_id: string }
+        Returns: Database["public"]["Tables"]["redemptions"]["Row"]
+      }
+      cancel_redemption: {
+        Args: { p_redemption_id: string }
+        Returns: Database["public"]["Tables"]["redemptions"]["Row"]
+      }
+      request_redemption: {
+        Args: { p_note?: string; p_quantity?: number; p_reward_id: string }
+        Returns: Database["public"]["Tables"]["redemptions"]["Row"]
+      }
       admin_review_sale: {
         Args: { p_action: string; p_reason?: string; p_sale_id: string }
         Returns: Database["public"]["Tables"]["sales"]["Row"]
@@ -924,6 +1097,7 @@ export type Database = {
     Enums: {
       approval_status: "pendiente" | "aprobado" | "suspendido" | "rechazado"
       inventory_status: "disponible" | "vendido" | "bloqueado"
+      redemption_status: "solicitado" | "aprobado" | "preparado" | "entregado" | "rechazado" | "cancelado"
       sale_status: "pendiente" | "en_auditoria" | "confirmado" | "rechazado"
       user_level: "registrado" | "verificado" | "embajador"
     }
@@ -1055,6 +1229,7 @@ export const Constants = {
     Enums: {
       approval_status: ["pendiente", "aprobado", "suspendido", "rechazado"],
       inventory_status: ["disponible", "vendido", "bloqueado"],
+      redemption_status: ["solicitado", "aprobado", "preparado", "entregado", "rechazado", "cancelado"],
       sale_status: ["pendiente", "en_auditoria", "confirmado", "rechazado"],
       user_level: ["registrado", "verificado", "embajador"],
     },

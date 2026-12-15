@@ -3,7 +3,7 @@ import { LoaderCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'outline'
+  variant?: 'primary' | 'secondary' | 'outline' | 'danger'
   loading?: boolean
 }
 
@@ -11,6 +11,7 @@ const variants = {
   primary: 'bg-gree-orange text-white disabled:bg-slate-300',
   secondary: 'bg-gree-blue text-white disabled:bg-slate-300',
   outline: 'border border-slate-300 bg-white text-slate-700 disabled:text-slate-400',
+  danger: 'bg-red-600 text-white disabled:bg-slate-300',
 }
 
 export function Button({ variant = 'primary', loading = false, className, children, disabled, ...rest }: Props) {
