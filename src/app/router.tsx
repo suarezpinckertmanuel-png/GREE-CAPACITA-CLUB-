@@ -9,6 +9,10 @@ import { AdminStoresPage } from '@/pages/admin/AdminStoresPage'
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
 import { RequireAdmin } from '@/features/admin/RequireAdmin'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { AdminSalesPage } from '@/pages/admin/AdminSalesPage'
+import { MySalesPage } from '@/pages/sales/MySalesPage'
+import { RegisterSalePage } from '@/pages/sales/RegisterSalePage'
+import { RequireAuth } from '@/features/auth/RequireAuth'
 
 /**
  * Rutas de la app. Las secciones de usuario (/registrar, /historial, /premios,
@@ -22,6 +26,22 @@ export const router = createBrowserRouter([
       { path: 'ingresar', element: <LoginPage /> },
       { path: 'estado', element: <SystemStatusPage /> },
       {
+        path: 'ventas',
+        element: (
+          <RequireAuth>
+            <MySalesPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: 'ventas/nueva',
+        element: (
+          <RequireAuth>
+            <RegisterSalePage />
+          </RequireAuth>
+        ),
+      },
+      {
         path: 'admin',
         element: <RequireAdmin />,
         children: [
@@ -29,6 +49,7 @@ export const router = createBrowserRouter([
           { path: 'usuarios', element: <AdminUsersPage /> },
           { path: 'tiendas', element: <AdminStoresPage /> },
           { path: 'inventario', element: <AdminInventoryPage /> },
+          { path: 'ventas', element: <AdminSalesPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

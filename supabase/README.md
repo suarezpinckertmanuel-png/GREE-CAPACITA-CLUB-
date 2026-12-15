@@ -40,6 +40,9 @@ Los secretos nunca se escriben en el código ni en el chat.
 | `products` | Modelos GREE con su capacidad en BTU (base de los puntos) | Usuarios con sesión (lectura); Mainter edita |
 | `inventory_items` | Cada equipo con su número de serie, producto, tienda y estado (disponible / vendido / bloqueado) | Solo Mainter. Los usuarios validan un serial con `check_serial()` sin ver el inventario |
 | `inventory_imports` | Historial de cargas de archivos CSV con sus errores por fila | Solo Mainter |
+| `sales`, `sale_items` | Ventas (factura/nota) y cada equipo vendido. Estados: pendiente, en auditoría, confirmada, rechazada | Cada uno las suyas; Mainter todas. Solo se crean con `submit_sale()` |
+| `sale_photos` + bucket privado `sale-photos` | Fotos de etiqueta y comprobante (enlaces temporales para verlas) | El dueño y Mainter |
+| `audit_queue` | Auditorías: al azar (20%), sin fotos, 10+ equipos, manual | Solo Mainter |
 
 Reglas automáticas: un usuario nuevo siempre queda **pendiente**; solo Mainter cambia estado, tipo, CI o
 teléfono; al aprobar se genera un código **GC-XXXX** único; los cambios importantes quedan en `audit_logs`.

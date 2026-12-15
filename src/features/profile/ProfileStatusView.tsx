@@ -1,6 +1,7 @@
-import { Ban, BadgeCheck, Clock, ShieldCheck, XCircle } from 'lucide-react'
+import { Ban, BadgeCheck, Clock, Plus, Receipt, ShieldCheck, XCircle } from 'lucide-react'
 import { Link } from 'react-router'
 import { formatPhone } from '@/features/auth/phone'
+import { useCanRegisterSales } from '@/features/sales/useCanRegisterSales'
 import type { Profile } from './types'
 
 function DataRow({ label, value }: { label: string; value: string }) {
@@ -47,10 +48,11 @@ export function ProfileStatusView({
           <p className="text-xs tracking-wide text-white/70 uppercase">Tu código de socio</p>
           <p className="mt-1 font-mono text-3xl font-bold tracking-wider">{profile.member_code}</p>
         </div>
+        <SalesLinks />
         {isAdmin && (
           <Link
             to="/admin"
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gree-orange px-4 py-3.5 text-base font-semibold text-white active:opacity-90"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gree-blue px-4 py-3.5 text-base font-semibold text-white active:opacity-90"
           >
             <ShieldCheck className="size-5" aria-hidden />
             Panel Mainter
@@ -94,6 +96,30 @@ export function ProfileStatusView({
         </p>
       )}
       <ProfileData profile={profile} roleName={roleName} />
+    </div>
+  )
+}
+
+/** Botón principal para registrar ventas (solo si el tipo de usuario puede). */
+function SalesLinks() {
+  const canRegister = useCanRegisterSales()
+  if (!canRegister) return null
+  return (
+    <div className="space-y-2">
+      <Link
+        to="/ventas/nueva"
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-gree-orange px-4 py-4 text-lg font-semibold text-white active:opacity-90"
+      >
+        <Plus className="size-6" aria-hidden />
+        REGISTRAR VENTA
+      </Link>
+      <Link
+        to="/ventas"
+        className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-3.5 font-semibold text-slate-700"
+      >
+        <Receipt className="size-5" aria-hidden />
+        Mis ventas
+      </Link>
     </div>
   )
 }
