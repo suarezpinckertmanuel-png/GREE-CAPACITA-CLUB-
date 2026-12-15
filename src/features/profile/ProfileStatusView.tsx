@@ -1,8 +1,5 @@
-import { Ban, BadgeCheck, Clock, Plus, Receipt, ShieldCheck, XCircle } from 'lucide-react'
-import { Link } from 'react-router'
+import { Ban, Clock, XCircle } from 'lucide-react'
 import { formatPhone } from '@/features/auth/phone'
-import { PointsSummaryCard } from '@/features/points/PointsSummaryCard'
-import { useCanRegisterSales } from '@/features/sales/useCanRegisterSales'
 import type { Profile } from './types'
 
 function DataRow({ label, value }: { label: string; value: string }) {
@@ -14,7 +11,7 @@ function DataRow({ label, value }: { label: string; value: string }) {
   )
 }
 
-function ProfileData({ profile, roleName }: { profile: Profile; roleName?: string }) {
+export function ProfileData({ profile, roleName }: { profile: Profile; roleName?: string }) {
   return (
     <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200 px-4">
       <DataRow label="Nombre" value={profile.full_name} />
@@ -26,44 +23,16 @@ function ProfileData({ profile, roleName }: { profile: Profile; roleName?: strin
   )
 }
 
-/** Lo que ve el usuario según el estado de aprobación de su perfil. */
+/** Lo que ve un usuario cuya cuenta aún no está aprobada (pendiente, rechazada o suspendida). */
 export function ProfileStatusView({
   profile,
   roleName,
-  isAdmin,
 }: {
   profile: Profile
   roleName?: string
-  isAdmin: boolean
 }) {
-  if (profile.status === 'aprobado') {
-    const firstName = profile.full_name.split(/\s+/)[0]
-    return (
-      <div className="space-y-6">
-        <div>
-          <BadgeCheck className="size-8 text-emerald-600" aria-hidden />
-          <h1 className="mt-3 text-2xl font-semibold tracking-tight">¡Hola, {firstName}!</h1>
-          <p className="mt-1 text-sm text-slate-600">Tu cuenta está aprobada en GREE Capacita.</p>
-        </div>
-        <div className="rounded-xl bg-gree-blue p-5 text-white">
-          <p className="text-xs tracking-wide text-white/70 uppercase">Tu código de socio</p>
-          <p className="mt-1 font-mono text-3xl font-bold tracking-wider">{profile.member_code}</p>
-        </div>
-        <PointsSummaryCard userId={profile.id} level={profile.level} />
-        <SalesLinks />
-        {isAdmin && (
-          <Link
-            to="/admin"
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gree-blue px-4 py-3.5 text-base font-semibold text-white active:opacity-90"
-          >
-            <ShieldCheck className="size-5" aria-hidden />
-            Panel Mainter
-          </Link>
-        )}
-        <ProfileData profile={profile} roleName={roleName} />
-      </div>
-    )
-  }
+  // Los aprobados ven el inicio (Dashboard), no esta vista.
+  if (profile.status === 'aprobado') return null
 
   const views = {
     pendiente: {
@@ -98,30 +67,6 @@ export function ProfileStatusView({
         </p>
       )}
       <ProfileData profile={profile} roleName={roleName} />
-    </div>
-  )
-}
-
-/** Botón principal para registrar ventas (solo si el tipo de usuario puede). */
-function SalesLinks() {
-  const canRegister = useCanRegisterSales()
-  if (!canRegister) return null
-  return (
-    <div className="space-y-2">
-      <Link
-        to="/ventas/nueva"
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-gree-orange px-4 py-4 text-lg font-semibold text-white active:opacity-90"
-      >
-        <Plus className="size-6" aria-hidden />
-        REGISTRAR VENTA
-      </Link>
-      <Link
-        to="/ventas"
-        className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-3.5 font-semibold text-slate-700"
-      >
-        <Receipt className="size-5" aria-hidden />
-        Mis ventas
-      </Link>
     </div>
   )
 }

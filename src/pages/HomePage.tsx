@@ -1,34 +1,16 @@
-import { LogIn, LogOut, RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { LogIn, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router'
 import { ErrorAlert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
+import { SignOutButton } from '@/features/auth/SignOutButton'
 import { useAuth } from '@/features/auth/useAuth'
 import { CompleteProfileForm } from '@/features/profile/CompleteProfileForm'
 import { useMyProfile } from '@/features/profile/my-profile-context'
 import { ProfileStatusView } from '@/features/profile/ProfileStatusView'
-import { supabase } from '@/lib/supabase'
+import { Dashboard } from '@/features/home/Dashboard'
+import { useRoleName } from '@/features/profile/useRoleName'
 import { InstallHint } from '@/pwa/InstallHint'
-
-function SignOutButton() {
-  const { signOut } = useAuth()
-  const [busy, setBusy] = useState(false)
-  return (
-    <Button
-      variant="outline"
-      loading={busy}
-      onClick={async () => {
-        setBusy(true)
-        await signOut()
-        setBusy(false)
-      }}
-    >
-      <LogOut className="size-5" aria-hidden />
-      Cerrar sesión
-    </Button>
-  )
-}
 
 function Welcome() {
   return (
@@ -50,21 +32,6 @@ function Welcome() {
       <InstallHint />
     </div>
   )
-}
-
-/** Nombre del tipo de usuario (los roles son visibles para usuarios con sesión). */
-function useRoleName(code: string | undefined) {
-  const [name, setName] = useState<string>()
-  useEffect(() => {
-    if (!supabase || !code) return
-    void supabase
-      .from('roles')
-      .select('name')
-      .eq('code', code)
-      .maybeSingle()
-      .then(({ data }) => setName(data?.name))
-  }, [code])
-  return name
 }
 
 export function HomePage() {
@@ -89,10 +56,12 @@ export function HomePage() {
   }
   if (state !== 'ready') return <Spinner />
 
+  if (profile?.status === 'aprobado') return <Dashboard profile={profile} isAdmin={isAdmin} />
+
   return (
     <div className="space-y-6">
       {profile ? (
-        <ProfileStatusView profile={profile} roleName={roleName} isAdmin={isAdmin} />
+        <ProfileStatusView profile={profile} roleName={roleName} />
       ) : (
         <CompleteProfileForm />
       )}
