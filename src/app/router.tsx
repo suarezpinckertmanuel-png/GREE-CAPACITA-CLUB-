@@ -2,6 +2,9 @@ import { createBrowserRouter } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
+import { SystemStatusPage } from '@/pages/SystemStatusPage'
+import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
+import { RequireAdmin } from '@/features/admin/RequireAdmin'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 
 /**
@@ -14,6 +17,15 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: 'ingresar', element: <LoginPage /> },
+      { path: 'estado', element: <SystemStatusPage /> },
+      {
+        path: 'admin/usuarios',
+        element: (
+          <RequireAdmin>
+            <AdminUsersPage />
+          </RequireAdmin>
+        ),
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

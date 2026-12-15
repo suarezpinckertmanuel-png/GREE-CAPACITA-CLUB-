@@ -288,7 +288,37 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      register_profile: {
+        Args: {
+          p_ci: string
+          p_city: string
+          p_full_name: string
+          p_role_code: string
+          p_store_id?: string
+        }
+        Returns: {
+          approved_at: string | null
+          approved_by: string | null
+          ci: string
+          city: string
+          created_at: string
+          full_name: string
+          id: string
+          member_code: string | null
+          phone: string
+          primary_store_id: string | null
+          role_code: string
+          status: Database["public"]["Enums"]["approval_status"]
+          status_reason: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "profiles"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
     }
     Enums: {
       approval_status: "pendiente" | "aprobado" | "suspendido" | "rechazado"
