@@ -1,4 +1,4 @@
-import { Gift, Home, PlusCircle, Receipt, ShieldCheck, Star, User, type LucideIcon } from 'lucide-react'
+import { Gift, Home, PlusCircle, Receipt, ShieldCheck, ShoppingBag, Star, User, type LucideIcon } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router'
 import { useAuth } from '@/features/auth/useAuth'
 import { useMyProfile } from '@/features/profile/my-profile-context'
@@ -17,6 +17,7 @@ export function BottomNav() {
   const { profile, isAdmin } = useMyProfile()
   const canRegister = useCanRegisterSales()
   const canRewards = usePermission('rewards.view')
+  const canRetail = usePermission('retail.checkin')
   const { pathname } = useLocation()
 
   if (status !== 'signed-in' || profile?.status !== 'aprobado') return null
@@ -30,6 +31,7 @@ export function BottomNav() {
       { to: '/ventas', label: 'Ventas', icon: Receipt, end: true },
     )
   } else {
+    if (canRetail) items.push({ to: '/retail', label: 'Retail', icon: ShoppingBag })
     items.push({ to: '/puntos', label: 'Puntos', icon: Star })
   }
   if (canRewards) items.push({ to: '/premios', label: 'Premios', icon: Gift })
