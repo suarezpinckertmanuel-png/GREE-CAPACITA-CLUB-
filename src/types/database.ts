@@ -1212,6 +1212,18 @@ export type Database = {
         Args: { p_file_name?: string; p_rows: Json }
         Returns: Json
       }
+      admin_stats: {
+        Args: { p_from?: string | null; p_to?: string | null }
+        Returns: Json
+      }
+      admin_update_setting: {
+        Args: { p_key: string; p_reason: string; p_value: Json }
+        Returns: Database["public"]["Tables"]["system_settings"]["Row"]
+      }
+      admin_update_user: {
+        Args: { p_primary_store?: string | null; p_role_code: string; p_store_ids: string[]; p_user_id: string }
+        Returns: Database["public"]["Tables"]["profiles"]["Row"]
+      }
       admin_set_level: {
         Args: { p_level: Database["public"]["Enums"]["user_level"]; p_reason: string; p_user_id: string }
         Returns: Database["public"]["Tables"]["profiles"]["Row"]
