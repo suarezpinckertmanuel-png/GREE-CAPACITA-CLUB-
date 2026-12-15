@@ -49,11 +49,11 @@ export function ProfileStatusView({
         </div>
         {isAdmin && (
           <Link
-            to="/admin/usuarios"
+            to="/admin"
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-gree-orange px-4 py-3.5 text-base font-semibold text-white active:opacity-90"
           >
             <ShieldCheck className="size-5" aria-hidden />
-            Panel Mainter: usuarios
+            Panel Mainter
           </Link>
         )}
         <ProfileData profile={profile} roleName={roleName} />

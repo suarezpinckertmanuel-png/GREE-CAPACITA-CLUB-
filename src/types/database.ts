@@ -45,6 +45,102 @@ export type Database = {
         }
         Relationships: []
       }
+      inventory_imports: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          errors: Json
+          file_name: string | null
+          id: string
+          rows_error: number
+          rows_ok: number
+          rows_total: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          errors?: Json
+          file_name?: string | null
+          id?: string
+          rows_error: number
+          rows_ok: number
+          rows_total: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          errors?: Json
+          file_name?: string | null
+          id?: string
+          rows_error?: number
+          rows_ok?: number
+          rows_total?: number
+        }
+        Relationships: []
+      }
+      inventory_items: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          import_id: string | null
+          notes: string | null
+          product_id: string
+          serial: string
+          status: Database["public"]["Enums"]["inventory_status"]
+          store_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          import_id?: string | null
+          notes?: string | null
+          product_id: string
+          serial: string
+          status?: Database["public"]["Enums"]["inventory_status"]
+          store_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          import_id?: string | null
+          notes?: string | null
+          product_id?: string
+          serial?: string
+          status?: Database["public"]["Enums"]["inventory_status"]
+          store_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_items_import_id_fkey"
+            columns: ["import_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_imports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_items_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       permissions: {
         Row: {
           code: string
@@ -58,6 +154,37 @@ export type Database = {
         Update: {
           code?: string
           description?: string
+        }
+        Relationships: []
+      }
+      products: {
+        Row: {
+          btu: number
+          code: string
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          btu: number
+          code: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          btu?: number
+          code?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -288,6 +415,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_import_inventory: {
+        Args: { p_file_name?: string; p_rows: Json }
+        Returns: Json
+      }
+      check_serial: {
+        Args: { p_serial: string; p_store_id: string }
+        Returns: {
+          product_btu: number
+          product_name: string
+          result: string
+        }[]
+      }
       register_profile: {
         Args: {
           p_ci: string
@@ -322,6 +461,7 @@ export type Database = {
     }
     Enums: {
       approval_status: "pendiente" | "aprobado" | "suspendido" | "rechazado"
+      inventory_status: "disponible" | "vendido" | "bloqueado"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -450,6 +590,7 @@ export const Constants = {
   public: {
     Enums: {
       approval_status: ["pendiente", "aprobado", "suspendido", "rechazado"],
+      inventory_status: ["disponible", "vendido", "bloqueado"],
     },
   },
 } as const

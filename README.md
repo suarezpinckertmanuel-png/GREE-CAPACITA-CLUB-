@@ -60,4 +60,4 @@ La versión publicada usa `.env.production`, que contiene solo la URL y la clave
 Fase 1 (esta): aplicación base, PWA, estructura, conexión preparada con Supabase y publicación en Netlify.
 Las siguientes fases (Supabase, base de datos, autenticación por SMS, ventas, puntos, etc.) se implementan una por una con autorización.
 
-> Los íconos actuales son **temporales**. Se reemplazarán por los logotipos oficiales de GREE y Mainter Proyectos.
+> Logotipos oficiales: originales en `brand/` (sin modificar). La app usa copias recortadas solo en el margen transparente (`src/assets/brand/`), y los íconos del celular ponen el logo GREE completo sobre fondo blanco, sin deformarlo.
