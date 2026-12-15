@@ -7,6 +7,7 @@ import { usePointsSummary } from '@/features/points/usePointsSummary'
 import type { Profile } from '@/features/profile/types'
 import { saleBadge, saleStatusLabels, type SaleStatus } from '@/features/sales/types'
 import { useCanRegisterSales } from '@/features/sales/useCanRegisterSales'
+import { usePermission } from '@/features/profile/usePermission'
 import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
 
@@ -50,6 +51,7 @@ async function fetchActivity(uid: string): Promise<{ items: Activity[]; stats: S
 /** Inicio de un usuario aprobado: lo importante a simple vista. */
 export function Dashboard({ profile, isAdmin }: { profile: Profile; isAdmin: boolean }) {
   const canRegister = useCanRegisterSales()
+  const canRewards = usePermission('rewards.view')
   const firstName = profile.full_name.split(/\s+/)[0]
 
   return (
@@ -91,6 +93,7 @@ export function Dashboard({ profile, isAdmin }: { profile: Profile; isAdmin: boo
 
       {canRegister && <ActivitySection userId={profile.id} />}
       <UpcomingRewards userId={profile.id} />
+      {canRewards && <CatalogLink userId={profile.id} />}
     </div>
   )
 }
@@ -205,5 +208,41 @@ function UpcomingRewards({ userId }: { userId: string }) {
         ))}
       </ul>
     </section>
+  )
+}
+
+/** Acceso al catálogo: cuántos premios activos alcanzan con el saldo actual. */
+function CatalogLink({ userId }: { userId: string }) {
+  const { summary } = usePointsSummary(userId)
+  const [rewards, setRewards] = useState<{ points_cost: number; stock: number | null }[] | null>(null)
+  useEffect(() => {
+    if (!supabase) return
+    let active = true
+    void supabase
+      .from('reward_catalog')
+      .select('points_cost, stock')
+      .eq('is_active', true)
+      .then(({ data }) => {
+        if (active) setRewards(data ?? [])
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+  if (!rewards || !summary || rewards.length === 0) return null
+  const affordable = rewards.filter((r) => Number(r.points_cost) <= summary.balance.points && (r.stock === null || r.stock > 0)).length
+  return (
+    <Link to="/premios" className="flex items-center gap-3 rounded-xl border border-slate-200 p-4 active:bg-slate-50">
+      <Gift className="size-6 shrink-0 text-gree-orange" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">Catálogo de premios</span>
+        <span className="block text-xs text-slate-600">
+          {affordable > 0
+            ? `${affordable} premio${affordable === 1 ? '' : 's'} que ya puedes canjear`
+            : `${rewards.length} premio${rewards.length === 1 ? '' : 's'} para canjear con tus puntos`}
+        </span>
+      </span>
+      <ChevronRight className="size-5 text-slate-400" aria-hidden />
+    </Link>
   )
 }

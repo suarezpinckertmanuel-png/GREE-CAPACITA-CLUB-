@@ -1,7 +1,8 @@
-import { Home, PlusCircle, Receipt, ShieldCheck, Star, User, type LucideIcon } from 'lucide-react'
+import { Gift, Home, PlusCircle, Receipt, ShieldCheck, Star, User, type LucideIcon } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router'
 import { useAuth } from '@/features/auth/useAuth'
 import { useMyProfile } from '@/features/profile/my-profile-context'
+import { usePermission } from '@/features/profile/usePermission'
 import { useCanRegisterSales } from '@/features/sales/useCanRegisterSales'
 import { cn } from '@/lib/utils'
 
@@ -15,21 +16,23 @@ export function BottomNav() {
   const { status } = useAuth()
   const { profile, isAdmin } = useMyProfile()
   const canRegister = useCanRegisterSales()
+  const canRewards = usePermission('rewards.view')
   const { pathname } = useLocation()
 
   if (status !== 'signed-in' || profile?.status !== 'aprobado') return null
   if (pathname.startsWith('/admin') || pathname === '/ingresar') return null
 
+  // Máximo 5 secciones. Con permiso de venta, "Puntos" se abre desde Inicio.
   const items: Item[] = [{ to: '/', label: 'Inicio', icon: Home, end: true }]
   if (canRegister) {
     items.push(
       { to: '/ventas/nueva', label: 'Registrar', icon: PlusCircle, accent: true },
       { to: '/ventas', label: 'Ventas', icon: Receipt, end: true },
-      { to: '/puntos', label: 'Puntos', icon: Star },
     )
   } else {
     items.push({ to: '/puntos', label: 'Puntos', icon: Star })
   }
+  if (canRewards) items.push({ to: '/premios', label: 'Premios', icon: Gift })
   if (isAdmin) items.push({ to: '/admin', label: 'Panel', icon: ShieldCheck })
   items.push({ to: '/perfil', label: 'Perfil', icon: User })
 

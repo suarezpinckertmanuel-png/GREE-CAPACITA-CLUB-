@@ -488,3 +488,112 @@ update public.system_settings set value = '0.20' where key = 'audit.random_pct';
 -- Fase 9: números en formato boliviano en las descripciones del historial
 select pg_temp.ok(private.fmt_num(84000) = '84.000' and private.fmt_num(1.50) = '1,5' and private.fmt_num(10.00) = '10' and private.fmt_num(-1234567.25) = '-1.234.567,25' and private.fmt_num(0) = '0', 'formato de números boliviano');
 select pg_temp.ok((select count(*) > 0 from public.points_ledger where type = 'sale' and description like '%.000 BTU × %') and not exists (select 1 from public.points_ledger where type = 'sale' and description ~ '\d{5} BTU'), 'historial de puntos usa "12.000 BTU"');
+
+-- =====================================================================
+-- Fase 10: premios y canjes
+-- =====================================================================
+-- (una prueba anterior le quitó rewards.view al técnico: se restituye)
+insert into public.role_permissions (role_code, permission_code) values ('tecnico_instalador', 'rewards.view') on conflict do nothing;
+begin; select pg_temp.as_user(:T);
+select pg_temp.fails($$insert into public.reward_catalog (name, points_cost) values ('Premio falso', 1)$$, 'usuario no crea premios');
+commit;
+begin; select pg_temp.as_user(:M);
+with r as (insert into public.reward_catalog (name, category, points_cost, stock) values ('Gorra GREE', 'Ropa', 1.5, 2) returning id) select set_config('t.r1', id::text, false) from r;
+with r as (insert into public.reward_catalog (name, points_cost) values ('Aire acondicionado', 99999) returning id) select set_config('t.r2', id::text, false) from r;
+with r as (insert into public.reward_catalog (name, points_cost, is_active) values ('Premio inactivo', 1, false) returning id) select set_config('t.r3', id::text, false) from r;
+with r as (insert into public.reward_catalog (name, points_cost, min_level) values ('Solo Verificado', 1, 'verificado') returning id) select set_config('t.r4', id::text, false) from r;
+with r as (insert into public.reward_catalog (name, points_cost, available_from) values ('Próximamente', 1, now() + interval '1 day') returning id) select set_config('t.r5', id::text, false) from r;
+with r as (insert into public.reward_catalog (name, points_cost, max_per_user) values ('Uno por persona', 0.5, 1) returning id) select set_config('t.r6', id::text, false) from r;
+commit;
+select pg_temp.ok((select count(*) = 6 from public.audit_logs where entity = 'reward_catalog'), 'creación de premios queda auditada');
+select set_config('t.p0', pg_temp.pts(:T)::text, false);
+
+begin; select pg_temp.as_user(:T);
+select pg_temp.ok((select count(*) = 5 from public.reward_catalog) and not exists (select 1 from public.reward_catalog where not is_active), 'usuario ve solo premios activos');
+update public.reward_catalog set points_cost = 0.01;
+commit;
+select pg_temp.ok((select points_cost = 1.5 from public.reward_catalog where id = current_setting('t.r1')::uuid), 'usuario no puede cambiar los puntos de un premio');
+
+begin; select pg_temp.as_user(:T);
+select pg_temp.fails($$select public.request_redemption(current_setting('t.r2')::uuid, 1)$$, 'canje sin suficientes puntos rechazado');
+commit;
+select pg_temp.ok(pg_temp.pts(:T) = current_setting('t.p0')::numeric and not exists (select 1 from public.redemptions), 'canje fallido no descuenta puntos ni deja registro');
+
+begin; select pg_temp.as_user(:T);
+select set_config('t.c1', (public.request_redemption(current_setting('t.r1')::uuid, 2, 'Talla L')).id::text, false);
+commit;
+select pg_temp.ok(pg_temp.pts(:T) = current_setting('t.p0')::numeric - 3, 'canje correcto descuenta puntos (2 × 1,5)');
+select pg_temp.ok((select amount = -3 and type = 'redemption' and balance_after = current_setting('t.p0')::numeric - 3 from public.points_ledger where ref_key = 'redemption:' || current_setting('t.c1')), 'canje registrado en el ledger con saldo resultante');
+select pg_temp.ok((select stock = 0 from public.reward_catalog where id = current_setting('t.r1')::uuid), 'stock descontado');
+select pg_temp.ok((select status = 'solicitado' and points_total = 3 and reward_name = 'Gorra GREE' from public.redemptions where id = current_setting('t.c1')::uuid)
+  and (select count(*) = 1 from public.redemption_events where redemption_id = current_setting('t.c1')::uuid), 'canje con estado solicitado e historial');
+
+begin; select pg_temp.as_user(:T);
+select pg_temp.fails($$select public.request_redemption(current_setting('t.r1')::uuid, 1)$$, 'sin stock: canje rechazado');
+select pg_temp.fails($$select public.request_redemption(current_setting('t.r3')::uuid, 1)$$, 'premio inactivo: canje rechazado');
+select pg_temp.fails($$select public.request_redemption(current_setting('t.r4')::uuid, 1)$$, 'premio de nivel mayor: canje rechazado');
+select pg_temp.fails($$select public.request_redemption(current_setting('t.r5')::uuid, 1)$$, 'premio todavía no disponible: canje rechazado');
+select pg_temp.fails($$select public.request_redemption(current_setting('t.r6')::uuid, 0)$$, 'cantidad 0 rechazada');
+select pg_temp.fails($$select public.request_redemption(current_setting('t.r6')::uuid, 6)$$, 'cantidad sobre el máximo rechazada');
+select set_config('t.c2', (public.request_redemption(current_setting('t.r6')::uuid, 1)).id::text, false);
+select pg_temp.fails($$select public.request_redemption(current_setting('t.r6')::uuid, 1)$$, 'máximo por usuario respetado');
+select pg_temp.fails($$update public.redemptions set status = 'entregado'$$, 'usuario no cambia el estado de su canje');
+select pg_temp.fails($$insert into public.redemptions (user_id, reward_id, reward_name, quantity, points_unit, points_total) values ('f0000000-0000-0000-0000-000000000005', current_setting('t.r2')::uuid, 'x', 1, 1, 1)$$, 'usuario no crea canjes sin descontar puntos');
+select pg_temp.fails($$select public.admin_update_redemption(current_setting('t.c1')::uuid, 'entregar')$$, 'usuario no usa funciones de Mainter');
+commit;
+
+begin; select pg_temp.as_user(:B);
+select pg_temp.ok((select count(*) = 0 from public.redemptions) and (select count(*) = 0 from public.redemption_events), 'otro usuario no ve canjes ajenos');
+select pg_temp.fails($$select public.cancel_redemption(current_setting('t.c2')::uuid)$$, 'otro usuario no cancela canjes ajenos');
+commit;
+begin; select pg_temp.as_user(:V);
+select pg_temp.ok((select count(*) = 0 from public.reward_catalog), 'tipo de usuario sin permiso no ve el catálogo');
+select pg_temp.fails($$select public.request_redemption(current_setting('t.r6')::uuid, 1)$$, 'tipo de usuario sin permiso no canjea');
+commit;
+begin; select pg_temp.as_user(:M);
+select pg_temp.fails($$select public.request_redemption(current_setting('t.r6')::uuid, 1)$$, 'Mainter (sin permiso de canje) no canjea');
+commit;
+begin; set local role anon;
+select pg_temp.fails($$select * from public.reward_catalog$$, 'sin sesión no ve el catálogo');
+commit;
+
+-- Cancelación por el usuario
+begin; select pg_temp.as_user(:T);
+select public.cancel_redemption(current_setting('t.c2')::uuid);
+select pg_temp.fails($$select public.cancel_redemption(current_setting('t.c2')::uuid)$$, 'canje cancelado no se cancela dos veces');
+commit;
+select pg_temp.ok((select status = 'cancelado' from public.redemptions where id = current_setting('t.c2')::uuid) and pg_temp.pts(:T) = current_setting('t.p0')::numeric - 3, 'cancelar devuelve los puntos');
+select pg_temp.ok((select count(*) = 1 from public.points_ledger where ref_key = 'redemption_refund:' || current_setting('t.c2') and amount = 0.5), 'devolución queda en el ledger');
+
+-- Gestión por Mainter
+begin; select pg_temp.as_user(:M);
+select pg_temp.fails($$select public.admin_update_redemption(current_setting('t.c1')::uuid, 'preparar')$$, 'no se puede preparar sin aprobar');
+select pg_temp.fails($$select public.admin_update_redemption(current_setting('t.c1')::uuid, 'rechazar', 'no')$$, 'rechazo exige motivo');
+select public.admin_update_redemption(current_setting('t.c1')::uuid, 'aprobar');
+select public.admin_update_redemption(current_setting('t.c1')::uuid, 'preparar', 'Listo en oficina La Paz');
+select public.admin_update_redemption(current_setting('t.c1')::uuid, 'entregar');
+select pg_temp.fails($$select public.admin_update_redemption(current_setting('t.c1')::uuid, 'rechazar', 'Ya entregado')$$, 'canje entregado no se rechaza');
+commit;
+select pg_temp.ok((select status = 'entregado' and delivered_at is not null from public.redemptions where id = current_setting('t.c1')::uuid)
+  and (select array_agg(status::text order by seq) = array['solicitado','aprobado','preparado','entregado'] from public.redemption_events where redemption_id = current_setting('t.c1')::uuid), 'flujo solicitado → aprobado → preparado → entregado con historial');
+select pg_temp.ok((select count(*) = 3 from public.audit_logs where action in ('redemption.aprobado','redemption.preparado','redemption.entregado')), 'gestión de canjes auditada con autor');
+
+-- Rechazo devuelve puntos y stock
+update public.reward_catalog set stock = 1 where id = current_setting('t.r1')::uuid;
+begin; select pg_temp.as_user(:T);
+select set_config('t.c3', (public.request_redemption(current_setting('t.r1')::uuid, 1)).id::text, false);
+commit;
+begin; select pg_temp.as_user(:M);
+select public.admin_update_redemption(current_setting('t.c3')::uuid, 'rechazar', 'Sin talla disponible');
+commit;
+select pg_temp.ok(pg_temp.pts(:T) = current_setting('t.p0')::numeric - 3 and (select stock = 1 from public.reward_catalog where id = current_setting('t.r1')::uuid), 'rechazo devuelve puntos y stock');
+begin; select pg_temp.as_user(:T);
+select pg_temp.fails($$select public.cancel_redemption(current_setting('t.c1')::uuid)$$, 'canje ya aprobado no se puede cancelar');
+commit;
+begin; select pg_temp.as_user(:T);
+select pg_temp.fails($$insert into storage.objects (bucket_id, name, owner_id) values ('reward-images', 'gorra.jpg', 'f0000000-0000-0000-0000-000000000005')$$, 'usuario no sube imágenes de premios');
+commit;
+begin; select pg_temp.as_user(:M);
+insert into storage.objects (bucket_id, name, owner_id) values ('reward-images', 'gorra.jpg', 'eeeeeeee-0000-0000-0000-000000000003');
+commit;
+select pg_temp.ok((select count(*) = 1 from storage.objects where bucket_id = 'reward-images'), 'Mainter sube imágenes de premios');
