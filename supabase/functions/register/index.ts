@@ -43,22 +43,38 @@ function passwordOk(password: string) {
 }
 // ----------------------------------------------------------------------
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+// Solo la app publicada (y sus vistas previas / desarrollo local) puede llamar
+// a esta función desde un navegador.
+const ALLOWED_ORIGIN = /^(https:\/\/gree-capacita-club\.netlify\.app|https:\/\/deploy-preview-\d+--gree-capacita-club\.netlify\.app|http:\/\/localhost:\d+)$/
+
+function corsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get('origin') ?? ''
+  return {
+    'Access-Control-Allow-Origin': ALLOWED_ORIGIN.test(origin) ? origin : 'https://gree-capacita-club.netlify.app',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    Vary: 'Origin',
+  }
 }
 
-function reply(status: number, body: Record<string, unknown>) {
+function reply(req: Request, status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    headers: { ...corsHeaders(req), 'Content-Type': 'application/json' },
   })
 }
 
+/** Huella de la conexión (IP) para el límite de registros: nunca se guarda la IP. */
+async function ipHash(req: Request) {
+  const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'desconocida'
+  const data = new TextEncoder().encode(`gree-capacita:register-ip:${ip}`)
+  const digest = await crypto.subtle.digest('SHA-256', data)
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
-  if (req.method !== 'POST') return reply(405, { code: 'method_not_allowed' })
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) })
+  if (req.method !== 'POST') return reply(req, 405, { code: 'method_not_allowed' })
 
   let ciRaw = ''
   let phone = ''
@@ -69,18 +85,26 @@ Deno.serve(async (req) => {
     phone = typeof body?.phone === 'string' ? body.phone.trim() : ''
     password = typeof body?.password === 'string' ? body.password : ''
   } catch {
-    return reply(400, { code: 'invalid_request' })
+    return reply(req, 400, { code: 'invalid_request' })
   }
 
   const ci = normalizeCi(ciRaw)
-  if (!ci) return reply(400, { code: 'invalid_ci' })
+  if (!ci) return reply(req, 400, { code: 'invalid_ci' })
   // Solo celulares de Bolivia: +591 y 8 dígitos que empiezan con 6 o 7.
-  if (!/^\+591[67]\d{7}$/.test(phone)) return reply(400, { code: 'invalid_phone' })
-  if (!passwordOk(password)) return reply(400, { code: 'weak_password' })
+  if (!/^\+591[67]\d{7}$/.test(phone)) return reply(req, 400, { code: 'invalid_phone' })
+  if (!passwordOk(password)) return reply(req, 400, { code: 'weak_password' })
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
+
+  // Límite de cuentas nuevas por hora (configurable en Parámetros → security.*).
+  const { data: allowed, error: throttleError } = await admin.rpc('register_throttle', { p_ip_hash: await ipHash(req) })
+  if (throttleError) {
+    console.error('register: throttle failed', throttleError.message)
+    return reply(req, 500, { code: 'server_error' })
+  }
+  if (!allowed) return reply(req, 429, { code: 'too_many' })
 
   const { error } = await admin.auth.admin.createUser({
     email: await ciToAuthEmail(ci),
@@ -93,12 +117,12 @@ Deno.serve(async (req) => {
 
   if (error) {
     const code = (error as { code?: string }).code ?? ''
-    if (code === 'email_exists' || /email.*already/i.test(error.message)) return reply(409, { code: 'ci_taken' })
-    if (code === 'phone_exists' || /phone.*already/i.test(error.message)) return reply(409, { code: 'phone_taken' })
-    if (code === 'weak_password') return reply(400, { code: 'weak_password' })
+    if (code === 'email_exists' || /email.*already/i.test(error.message)) return reply(req, 409, { code: 'ci_taken' })
+    if (code === 'phone_exists' || /phone.*already/i.test(error.message)) return reply(req, 409, { code: 'phone_taken' })
+    if (code === 'weak_password') return reply(req, 400, { code: 'weak_password' })
     console.error('register: createUser failed', error.status, code, error.message)
-    return reply(500, { code: 'server_error' })
+    return reply(req, 500, { code: 'server_error' })
   }
 
-  return reply(201, { ok: true })
+  return reply(req, 201, { ok: true })
 })
