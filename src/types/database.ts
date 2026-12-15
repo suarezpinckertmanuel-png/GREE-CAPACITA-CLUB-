@@ -189,6 +189,83 @@ export type Database = {
           },
         ]
       }
+      milestone_achievements: {
+        Row: {
+          achieved_at: string
+          delivered_at: string | null
+          delivered_by: string | null
+          id: string
+          milestone_id: string
+          stamps_at: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          achieved_at?: string
+          delivered_at?: string | null
+          delivered_by?: string | null
+          id?: string
+          milestone_id: string
+          stamps_at: number
+          user_id: string
+        }
+        Update: {
+          achieved_at?: string
+          delivered_at?: string | null
+          delivered_by?: string | null
+          id?: string
+          milestone_id?: string
+          stamps_at?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "milestone_achievements_milestone_id_fkey"
+            columns: ["milestone_id"]
+            isOneToOne: false
+            referencedRelation: "milestones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "milestone_achievements_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      milestones: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          reward_description: string | null
+          reward_name: string
+          stamps_required: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          reward_description?: string | null
+          reward_name: string
+          stamps_required: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          reward_description?: string | null
+          reward_name?: string
+          stamps_required?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       permissions: {
         Row: {
           code: string
@@ -204,6 +281,63 @@ export type Database = {
           description?: string
         }
         Relationships: []
+      }
+      points_ledger: {
+        Row: {
+          amount: number
+          balance_after: number
+          created_at: string
+          created_by: string | null
+          description: string
+          details: Json
+          id: string
+          ref_key: string | null
+          reference_id: string | null
+          reference_type: string | null
+          seq: number
+          type: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          balance_after: number
+          created_at?: string
+          created_by?: string | null
+          description: string
+          details?: Json
+          id?: string
+          ref_key?: string | null
+          reference_id?: string | null
+          reference_type?: string | null
+          seq?: number
+          type: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          balance_after?: number
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          details?: Json
+          id?: string
+          ref_key?: string | null
+          reference_id?: string | null
+          reference_type?: string | null
+          seq?: number
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "points_ledger_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       products: {
         Row: {
@@ -245,6 +379,7 @@ export type Database = {
           created_at: string
           full_name: string
           id: string
+          level: Database["public"]["Enums"]["user_level"]
           member_code: string | null
           phone: string
           primary_store_id: string | null
@@ -262,6 +397,7 @@ export type Database = {
           created_at?: string
           full_name: string
           id: string
+          level?: Database["public"]["Enums"]["user_level"]
           member_code?: string | null
           phone: string
           primary_store_id?: string | null
@@ -278,6 +414,7 @@ export type Database = {
           created_at?: string
           full_name?: string
           id?: string
+          level?: Database["public"]["Enums"]["user_level"]
           member_code?: string | null
           phone?: string
           primary_store_id?: string | null
@@ -564,6 +701,60 @@ export type Database = {
           },
         ]
       }
+      stamp_ledger: {
+        Row: {
+          amount: number
+          balance_after: number
+          created_at: string
+          created_by: string | null
+          description: string
+          id: string
+          ref_key: string | null
+          reference_id: string | null
+          reference_type: string | null
+          seq: number
+          type: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          balance_after: number
+          created_at?: string
+          created_by?: string | null
+          description: string
+          id?: string
+          ref_key?: string | null
+          reference_id?: string | null
+          reference_type?: string | null
+          seq?: number
+          type: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          balance_after?: number
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          ref_key?: string | null
+          reference_id?: string | null
+          reference_type?: string | null
+          seq?: number
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stamp_ledger_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stores: {
         Row: {
           address: string | null
@@ -623,6 +814,36 @@ export type Database = {
         }
         Relationships: []
       }
+      user_balances: {
+        Row: {
+          points: number
+          stamps: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          points?: number
+          stamps?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          points?: number
+          stamps?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_balances_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -632,9 +853,21 @@ export type Database = {
         Args: { p_action: string; p_reason?: string; p_sale_id: string }
         Returns: Database["public"]["Tables"]["sales"]["Row"]
       }
+      admin_adjust_points: {
+        Args: { p_amount: number; p_reason: string; p_user_id: string }
+        Returns: number
+      }
+      admin_deliver_milestone: {
+        Args: { p_achievement_id: string }
+        Returns: Database["public"]["Tables"]["milestone_achievements"]["Row"]
+      }
       admin_import_inventory: {
         Args: { p_file_name?: string; p_rows: Json }
         Returns: Json
+      }
+      admin_set_level: {
+        Args: { p_level: Database["public"]["Enums"]["user_level"]; p_reason: string; p_user_id: string }
+        Returns: Database["public"]["Tables"]["profiles"]["Row"]
       }
       check_serial: {
         Args: { p_serial: string; p_store_id: string }
@@ -692,6 +925,7 @@ export type Database = {
       approval_status: "pendiente" | "aprobado" | "suspendido" | "rechazado"
       inventory_status: "disponible" | "vendido" | "bloqueado"
       sale_status: "pendiente" | "en_auditoria" | "confirmado" | "rechazado"
+      user_level: "registrado" | "verificado" | "embajador"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -822,6 +1056,7 @@ export const Constants = {
       approval_status: ["pendiente", "aprobado", "suspendido", "rechazado"],
       inventory_status: ["disponible", "vendido", "bloqueado"],
       sale_status: ["pendiente", "en_auditoria", "confirmado", "rechazado"],
+      user_level: ["registrado", "verificado", "embajador"],
     },
   },
 } as const

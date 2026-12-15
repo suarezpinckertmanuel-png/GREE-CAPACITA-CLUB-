@@ -43,6 +43,9 @@ Los secretos nunca se escriben en el código ni en el chat.
 | `sales`, `sale_items` | Ventas (factura/nota) y cada equipo vendido. Estados: pendiente, en auditoría, confirmada, rechazada | Cada uno las suyas; Mainter todas. Solo se crean con `submit_sale()` |
 | `sale_photos` + bucket privado `sale-photos` | Fotos de etiqueta y comprobante (enlaces temporales para verlas) | El dueño y Mainter |
 | `audit_queue` | Auditorías: al azar (20%), sin fotos, 10+ equipos, manual | Solo Mainter |
+| `points_ledger`, `stamp_ledger` | Historial de puntos (NUMERIC, 4 decimales) y sellos con saldo resultante. Se acreditan solos al confirmar una venta | Cada uno el suyo; Mainter todos. Nadie los edita |
+| `user_balances` | Saldo actual de puntos y sellos | Cada uno el suyo; Mainter todos |
+| `milestones`, `milestone_achievements` | Hitos de sellos (premios configurables) y quién los alcanzó / entrega | Hitos: todos; logros: cada uno los suyos |
 
 Reglas automáticas: un usuario nuevo siempre queda **pendiente**; solo Mainter cambia estado, tipo, CI o
 teléfono; al aprobar se genera un código **GC-XXXX** único; los cambios importantes quedan en `audit_logs`.

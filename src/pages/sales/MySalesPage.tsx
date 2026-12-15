@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { ErrorAlert } from '@/components/ui/Alert'
 import { Spinner } from '@/components/ui/Spinner'
 import { btuFmt } from '@/features/inventory/types'
+import { pointsFmt } from '@/features/points/types'
 import { SalePhotosViewer } from '@/features/sales/SalePhotosViewer'
 import {
   saleBadge,
@@ -22,10 +23,24 @@ export type SaleWithDetails = Sale & {
   stores: { name: string } | null
   sale_items: (Pick<SaleItem, 'id' | 'serial' | 'btu' | 'voided'> & { products: { name: string } | null })[]
   sale_photos: Pick<SalePhoto, 'id' | 'kind' | 'storage_path'>[]
+  /** Puntos acreditados por la venta (solo confirmadas). */
+  points?: number
 }
 
 export const SALE_SELECT =
   '*, stores(name), sale_items(id, serial, btu, voided, products(name)), sale_photos(id, kind, storage_path)'
+
+async function fetchSalePoints(uid: string): Promise<Record<string, number>> {
+  if (!supabase) return {}
+  const { data } = await supabase
+    .from('points_ledger')
+    .select('reference_id, amount')
+    .eq('user_id', uid)
+    .eq('reference_type', 'sale')
+  const out: Record<string, number> = {}
+  for (const r of data ?? []) if (r.reference_id) out[r.reference_id] = (out[r.reference_id] ?? 0) + Number(r.amount)
+  return out
+}
 
 async function fetchMySales(): Promise<SaleWithDetails[] | null> {
   if (!supabase) return null
@@ -38,7 +53,9 @@ async function fetchMySales(): Promise<SaleWithDetails[] | null> {
     .eq('user_id', uid)
     .order('created_at', { ascending: false })
     .limit(100)
-  return error ? null : (data as unknown as SaleWithDetails[])
+  if (error) return null
+  const points = await fetchSalePoints(uid)
+  return (data as unknown as SaleWithDetails[]).map((s) => ({ ...s, points: points[s.id] }))
 }
 
 /** Historial de ventas propias con su estado. */
@@ -111,6 +128,9 @@ function SaleCard({ sale }: { sale: SaleWithDetails }) {
           <ChevronDown className={cn('size-4 text-slate-400 transition-transform', open && 'rotate-180')} aria-hidden />
         </span>
       </button>
+      {sale.status === 'confirmado' && sale.points !== undefined && (
+        <p className="mt-2 text-sm font-semibold text-emerald-700">+{pointsFmt.format(sale.points)} puntos acreditados</p>
+      )}
       {sale.status === 'rechazado' && sale.status_reason && (
         <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">Motivo: {sale.status_reason}</p>
       )}

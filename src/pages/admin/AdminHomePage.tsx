@@ -1,9 +1,11 @@
-import { ChevronRight, Package, Receipt, Store, Users } from 'lucide-react'
+import { ChevronRight, Coins, Package, Receipt, Stamp, Store, Users } from 'lucide-react'
 import { Link } from 'react-router'
 import { AdminPageHeader } from '@/features/admin/AdminPageHeader'
 
 const sections = [
   { to: '/admin/ventas', icon: Receipt, title: 'Ventas', text: 'Revisar, auditar, confirmar o rechazar ventas.' },
+  { to: '/admin/puntos', icon: Coins, title: 'Puntos y sellos', text: 'Saldos, historial, ajustes con motivo y niveles.' },
+  { to: '/admin/hitos', icon: Stamp, title: 'Hitos de sellos', text: 'Premios por juntar sellos.' },
   { to: '/admin/usuarios', icon: Users, title: 'Usuarios', text: 'Aprobar, rechazar o suspender participantes.' },
   { to: '/admin/tiendas', icon: Store, title: 'Tiendas', text: 'Crear tiendas y activarlas o desactivarlas.' },
   {

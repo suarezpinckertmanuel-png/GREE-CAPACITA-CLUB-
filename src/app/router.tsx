@@ -10,6 +10,9 @@ import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
 import { RequireAdmin } from '@/features/admin/RequireAdmin'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { AdminSalesPage } from '@/pages/admin/AdminSalesPage'
+import { AdminPointsPage } from '@/pages/admin/AdminPointsPage'
+import { AdminMilestonesPage } from '@/pages/admin/AdminMilestonesPage'
+import { MyPointsPage } from '@/pages/points/MyPointsPage'
 import { MySalesPage } from '@/pages/sales/MySalesPage'
 import { RegisterSalePage } from '@/pages/sales/RegisterSalePage'
 import { RequireAuth } from '@/features/auth/RequireAuth'
@@ -34,6 +37,14 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: 'puntos',
+        element: (
+          <RequireAuth>
+            <MyPointsPage />
+          </RequireAuth>
+        ),
+      },
+      {
         path: 'ventas/nueva',
         element: (
           <RequireAuth>
@@ -50,6 +61,8 @@ export const router = createBrowserRouter([
           { path: 'tiendas', element: <AdminStoresPage /> },
           { path: 'inventario', element: <AdminInventoryPage /> },
           { path: 'ventas', element: <AdminSalesPage /> },
+          { path: 'puntos', element: <AdminPointsPage /> },
+          { path: 'hitos', element: <AdminMilestonesPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },
