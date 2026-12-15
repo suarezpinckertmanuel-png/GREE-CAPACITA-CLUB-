@@ -24,6 +24,10 @@ import { AdminRetailPage } from '@/pages/admin/AdminRetailPage'
 import { AdminRankingPage } from '@/pages/admin/AdminRankingPage'
 import { AdminRewardsPage } from '@/pages/admin/AdminRewardsPage'
 import { AdminRedemptionsPage } from '@/pages/admin/AdminRedemptionsPage'
+import { AdminStatsPage } from '@/pages/admin/AdminStatsPage'
+import { AdminExportPage } from '@/pages/admin/AdminExportPage'
+import { AdminAuditLogPage } from '@/pages/admin/AdminAuditLogPage'
+import { AdminSettingsPage } from '@/pages/admin/AdminSettingsPage'
 
 /**
  * Rutas de la app (usuario y panel Mainter).
@@ -106,6 +110,10 @@ export const router = createBrowserRouter([
           { path: 'canjes', element: <AdminRedemptionsPage /> },
           { path: 'ranking', element: <AdminRankingPage /> },
           { path: 'retail', element: <AdminRetailPage /> },
+          { path: 'estadisticas', element: <AdminStatsPage /> },
+          { path: 'exportar', element: <AdminExportPage /> },
+          { path: 'registro', element: <AdminAuditLogPage /> },
+          { path: 'parametros', element: <AdminSettingsPage /> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

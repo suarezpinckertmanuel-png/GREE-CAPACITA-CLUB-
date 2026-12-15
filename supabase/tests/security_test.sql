@@ -79,7 +79,7 @@ select pg_temp.as_user(:M);
 select pg_temp.ok((select count(*)=3 from public.profiles), 'admin ve todos los perfiles');
 update public.profiles set status='aprobado' where id=:A;
 update public.profiles set status='rechazado', status_reason='CI no válido' where id=:B;
-update public.system_settings set value='0.25' where key='audit.random_pct';
+select public.admin_update_setting('audit.random_pct', '0.25', 'Prueba de parámetros');
 insert into public.stores (code,name,city) values ('S3','Tienda Tres','Santa Cruz');
 select pg_temp.ok((select count(*)>=4 from public.audit_logs), 'admin ve la auditoría');
 commit;
@@ -749,4 +749,71 @@ commit;
 select pg_temp.ok(private.retail_level(9) is null and private.retail_level(10) = 'bronze' and private.retail_level(30) = 'silver' and private.retail_level(60) = 'gold', 'niveles Bronze 10, Silver 30, Gold 60');
 begin; set local role anon;
 select pg_temp.fails($$select * from public.retail_ranking()$$, 'sin sesión no ve ranking Retail');
+commit;
+
+-- =====================================================================
+-- Fase 13: panel administrativo
+-- =====================================================================
+-- Estadísticas: solo Mainter, cifras iguales a las tablas
+begin; select pg_temp.as_user(:A);
+select pg_temp.fails($$select public.admin_stats()$$, 'participante no ve estadísticas');
+select pg_temp.fails($$select public.admin_update_setting('audit.random_pct', '0.5', 'Intento de cambio')$$, 'participante no cambia parámetros');
+select pg_temp.fails($$update public.system_settings set value = '0.5' where key = 'audit.random_pct'$$, 'participante no edita parámetros directo');
+select pg_temp.fails($$select public.admin_update_user('aaaaaaaa-0000-0000-0000-000000000001', 'admin_mainter', '{}')$$, 'participante no cambia tipos de usuario');
+commit;
+begin; set local role anon;
+select pg_temp.fails($$select public.admin_stats()$$, 'sin sesión no ve estadísticas');
+commit;
+begin; select pg_temp.as_user(:M);
+select set_config('t.st', public.admin_stats()::text, false);
+select set_config('t.stp', public.admin_stats(current_date - 3650, current_date + 1)::text, false);
+commit;
+select pg_temp.ok((current_setting('t.st')::jsonb #>> '{users,total}')::int = (select count(*) from public.profiles p join public.roles r on r.code = p.role_code and not r.is_admin), 'estadísticas: usuarios registrados (sin Mainter)');
+select pg_temp.ok((current_setting('t.st')::jsonb #>> '{users,aprobado}')::int = (select count(*) from public.profiles p join public.roles r on r.code = p.role_code and not r.is_admin where p.status = 'aprobado'), 'estadísticas: usuarios aprobados');
+select pg_temp.ok((current_setting('t.st')::jsonb #>> '{sales,units_confirmed}')::int = (select coalesce(sum(units), 0) from public.sales where status = 'confirmado') and (current_setting('t.st')::jsonb #>> '{sales,units_confirmed}')::int > 0, 'estadísticas: equipos confirmados');
+select pg_temp.ok((current_setting('t.st')::jsonb #>> '{points,granted}')::numeric = (select sum(amount) from public.points_ledger where amount > 0 and type <> 'redemption'), 'estadísticas: puntos entregados');
+select pg_temp.ok((current_setting('t.st')::jsonb #>> '{points,redeemed}')::numeric = (select coalesce(sum(points_total), 0) from public.redemptions where status not in ('rechazado', 'cancelado')), 'estadísticas: puntos canjeados');
+select pg_temp.ok((current_setting('t.st')::jsonb #>> '{points,balance_now}')::numeric = (select sum(points) from public.user_balances), 'estadísticas: saldo total de puntos');
+select pg_temp.ok((current_setting('t.st')::jsonb #>> '{stamps,granted}')::int = (select sum(amount) from public.stamp_ledger where amount > 0), 'estadísticas: sellos entregados');
+select pg_temp.ok((current_setting('t.st')::jsonb #>> '{pending,users}')::int = (select count(*) from public.profiles where status = 'pendiente'), 'estadísticas: trabajo pendiente');
+select pg_temp.ok((current_setting('t.st')::jsonb ->> 'active_users')::int >= 1 and current_setting('t.st')::jsonb ->> 'active_basis' = 'last_30_days', 'estadísticas: usuarios activos (30 días)');
+select pg_temp.ok((current_setting('t.stp')::jsonb #>> '{sales,units_confirmed}') = (current_setting('t.st')::jsonb #>> '{sales,units_confirmed}'), 'estadísticas por período');
+begin; select pg_temp.as_user(:M);
+select pg_temp.ok((public.admin_stats(current_date + 10, current_date + 20) #>> '{sales,registered}')::int = 0, 'período futuro: sin ventas');
+select pg_temp.fails($$select public.admin_stats(current_date, current_date - 1)$$, 'período invertido rechazado');
+commit;
+select pg_temp.ok(private.in_period('2026-03-02 03:59:59+00', '2026-03-02', '2026-03-02') = false and private.in_period('2026-03-02 04:00:00+00', '2026-03-02', '2026-03-02') and private.in_period('2026-03-03 03:59:59+00', '2026-03-02', '2026-03-02') and not private.in_period('2026-03-03 04:00:00+00', '2026-03-02', '2026-03-02'), 'período usa días de Bolivia');
+
+-- Parámetros
+begin; select pg_temp.as_user(:M);
+select pg_temp.fails($$select public.admin_update_setting('audit.random_pct', '0.30', 'no')$$, 'cambio de parámetro exige motivo');
+select pg_temp.fails($$select public.admin_update_setting('audit.random_pct', '"treinta"', 'Prueba de tipo')$$, 'parámetro no acepta otro tipo de valor');
+select pg_temp.fails($$select public.admin_update_setting('no.existe', '1', 'Prueba inexistente')$$, 'parámetro inexistente');
+select pg_temp.fails($$update public.system_settings set value = '0.9' where key = 'audit.random_pct'$$, 'Mainter no edita parámetros sin la función');
+select public.admin_update_setting('audit.random_pct', '0.30', 'Más control este mes');
+select public.admin_update_setting('points.rounding', '"2_decimales"', 'Prueba de parámetro pendiente');
+commit;
+select pg_temp.ok((select value = '0.30'::jsonb and updated_by = :M from public.system_settings where key = 'audit.random_pct'), 'Mainter cambia un parámetro');
+select pg_temp.ok((select value = '"2_decimales"'::jsonb from public.system_settings where key = 'points.rounding'), 'parámetro pendiente acepta valor nuevo');
+select pg_temp.ok((select count(*) = 1 from public.audit_logs where action = 'setting.changed' and entity_id = 'audit.random_pct' and details ->> 'reason' = 'Más control este mes' and actor_id = :M), 'cambio de parámetro queda registrado con motivo');
+update public.system_settings set value = '0' where key = 'audit.random_pct';
+update public.system_settings set value = 'null' where key = 'points.rounding';
+
+-- Usuarios: tipo y tiendas
+insert into public.stores (code, name, city) values ('T13', 'Tienda Trece', 'Oruro');
+begin; select pg_temp.as_user(:M);
+select public.admin_update_user(:A, 'vendedor_tienda', array[(select id from public.stores where code = 'S1'), (select id from public.stores where code = 'T13')], (select id from public.stores where code = 'T13'));
+commit;
+select pg_temp.ok((select role_code = 'vendedor_tienda' and primary_store_id = (select id from public.stores where code = 'T13') from public.profiles where id = :A), 'Mainter cambia tipo y tienda principal');
+select pg_temp.ok((select count(*) = 2 from public.store_users where user_id = :A and is_active), 'Mainter vincula tiendas');
+select pg_temp.ok((select count(*) >= 1 from public.audit_logs where action = 'profile.role_changed' and entity_id = :A::text), 'cambio de tipo queda registrado');
+begin; select pg_temp.as_user(:M);
+select public.admin_update_user(:A, 'tecnico_instalador', array[(select id from public.stores where code = 'S1')]);
+commit;
+select pg_temp.ok((select count(*) = 1 from public.store_users where user_id = :A and is_active) and (select count(*) = 1 from public.store_users where user_id = :A and not is_active), 'desvincular tienda la desactiva sin borrar');
+select pg_temp.ok((select role_code = 'tecnico_instalador' and primary_store_id = (select id from public.stores where code = 'S1') from public.profiles where id = :A), 'con una sola tienda queda como principal');
+begin; select pg_temp.as_user(:M);
+select pg_temp.fails($$select public.admin_update_user('aaaaaaaa-0000-0000-0000-000000000001', 'tecnico_instalador', array[(select id from public.stores where code = 'S1')], (select id from public.stores where code = 'T13'))$$, 'tienda principal debe estar vinculada');
+select pg_temp.fails($$select public.admin_update_user('aaaaaaaa-0000-0000-0000-000000000001', 'no_existe', '{}')$$, 'tipo de usuario inválido');
+select pg_temp.fails($$select public.admin_update_user('eeeeeeee-0000-0000-0000-000000000003', 'tecnico_instalador', '{}')$$, 'Mainter no cambia su propio tipo');
 commit;

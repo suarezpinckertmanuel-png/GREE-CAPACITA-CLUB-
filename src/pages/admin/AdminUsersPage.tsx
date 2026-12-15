@@ -1,4 +1,4 @@
-import { ArrowLeft, Ban, Check, RotateCcw, Search, X } from 'lucide-react'
+import { ArrowLeft, Ban, Check, RotateCcw, Search, Settings2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { ErrorAlert } from '@/components/ui/Alert'
@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { inputClass } from '@/components/ui/Field'
 import { Spinner } from '@/components/ui/Spinner'
 import { formatPhone } from '@/features/auth/phone'
+import { UserEditor } from '@/features/admin/UserEditor'
 import { useAuth } from '@/features/auth/useAuth'
 import { statusLabels, type ApprovalStatus, type Profile } from '@/features/profile/types'
 import { supabase } from '@/lib/supabase'
@@ -30,7 +31,7 @@ async function fetchUsers(): Promise<Row[] | null> {
   if (!supabase) return null
   const { data, error } = await supabase
     .from('profiles')
-    .select('*, roles(name), stores(name)')
+    .select('*, roles(name), stores!primary_store_id(name)')
     .order('created_at', { ascending: false })
   return error ? null : data
 }
@@ -86,12 +87,12 @@ export function AdminUsersPage() {
   return (
     <div className="space-y-5">
       <div>
-        <Link to="/" className="inline-flex items-center gap-1 text-sm font-medium text-slate-600">
+        <Link to="/admin" className="inline-flex items-center gap-1 text-sm font-medium text-slate-600">
           <ArrowLeft className="size-4" aria-hidden />
-          Inicio
+          Panel Mainter
         </Link>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">Usuarios</h1>
-        <p className="text-sm text-slate-600">Panel Mainter · aprobar, rechazar o suspender participantes.</p>
+        <p className="text-sm text-slate-600">Aprobar, rechazar o suspender participantes, y cambiar su tipo y tiendas.</p>
       </div>
 
       <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1" role="tablist">
@@ -179,6 +180,14 @@ function UserCard({ row, isSelf, onUpdated }: { row: Row; isSelf: boolean; onUpd
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
+
+  async function reload() {
+    if (!supabase) return
+    const { data } = await supabase.from('profiles').select('*, roles(name), stores!primary_store_id(name)').eq('id', row.id).single()
+    setEditing(false)
+    if (data) onUpdated(data)
+  }
 
   async function apply(action: Action) {
     if (!supabase) return
@@ -188,7 +197,7 @@ function UserCard({ row, isSelf, onUpdated }: { row: Row; isSelf: boolean; onUpd
       .from('profiles')
       .update({ status: action.to, status_reason: action.needsReason ? reason.trim() : null })
       .eq('id', row.id)
-      .select('*, roles(name), stores(name)')
+      .select('*, roles(name), stores!primary_store_id(name)')
       .single()
     setBusy(false)
     if (err) {
@@ -287,6 +296,25 @@ function UserCard({ row, isSelf, onUpdated }: { row: Row; isSelf: boolean; onUpd
             )
           })}
         </div>
+      )}
+      {editing ? (
+        <UserEditor
+          userId={row.id}
+          roleCode={row.role_code}
+          primaryStore={row.primary_store_id}
+          isSelf={isSelf}
+          onClose={() => setEditing(false)}
+          onSaved={() => void reload()}
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-gree-blue active:bg-slate-100"
+        >
+          <Settings2 className="size-4" aria-hidden />
+          Tipo de usuario y tiendas
+        </button>
       )}
       <div className="mt-2">
         <ErrorAlert message={error} />
