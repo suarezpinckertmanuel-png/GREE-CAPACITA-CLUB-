@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -7,10 +8,19 @@ import { VitePWA } from 'vite-plugin-pwa'
 // Colores oficiales (ver src/styles/index.css)
 const GREE_BLUE = '#014099'
 
+// Versión visible en la app (Mi perfil y /estado) para dar soporte:
+// número de package.json + código corto del commit publicado (Netlify lo entrega en COMMIT_REF).
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
+const commit = (process.env.COMMIT_REF ?? 'local').slice(0, 7)
+const APP_VERSION = `${pkg.version} (${commit})`
+
 // https://vite.dev/config/
 export default defineConfig({
   // La app se publica en la raíz del dominio (Netlify), por eso base = '/'.
   base: '/',
+  define: {
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

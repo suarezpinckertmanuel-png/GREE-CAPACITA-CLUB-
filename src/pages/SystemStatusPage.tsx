@@ -74,7 +74,7 @@ export function SystemStatusPage() {
           Estado del sistema
         </h2>
         <ul className="divide-y divide-slate-100">
-          <StatusRow tone="ok" title="Aplicación" detail="Base técnica lista (versión 0.1, Fase 1)." />
+          <StatusRow tone="ok" title="Aplicación" detail={`Versión ${__APP_VERSION__}.`} />
           <StatusRow
             tone={installState === 'installed' ? 'ok' : 'pending'}
             title="App instalable"

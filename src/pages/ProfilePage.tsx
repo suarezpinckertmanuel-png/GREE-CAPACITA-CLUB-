@@ -54,6 +54,7 @@ export function ProfilePage() {
       )}
       <InstallHint />
       <SignOutButton />
+      <p className="text-center text-xs text-slate-400">GREE Capacita · versión {__APP_VERSION__}</p>
     </div>
   )
 }
