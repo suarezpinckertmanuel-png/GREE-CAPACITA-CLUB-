@@ -11,6 +11,7 @@ import { usePermission } from '@/features/profile/usePermission'
 import { retailLevelLabels } from '@/features/retail/types'
 import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
+import { InstallCard } from '@/pwa/InstallCard'
 
 type Activity =
   | { kind: 'sale'; id: string; date: string; units: number; status: SaleStatus }
@@ -94,6 +95,7 @@ export function Dashboard({ profile, isAdmin }: { profile: Profile; isAdmin: boo
         </Link>
       )}
 
+      <InstallCard />
       {canRetail && <RetailCard />}
       {canRanking && <RankingCard />}
       {canRegister && <ActivitySection userId={profile.id} />}

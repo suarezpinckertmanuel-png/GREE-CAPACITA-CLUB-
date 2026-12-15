@@ -48,10 +48,17 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        orientation: 'portrait',
+        // 'any': en tablets también se puede girar la pantalla.
+        orientation: 'any',
         background_color: '#FFFFFF',
         theme_color: GREE_BLUE,
         categories: ['business', 'education', 'productivity'],
+        // Accesos directos al mantener presionado el ícono de la app (Android).
+        shortcuts: [
+          { name: 'Registrar venta', short_name: 'Registrar', url: '/ventas/nueva', icons: [{ src: 'icons/pwa-192x192.png', sizes: '192x192' }] },
+          { name: 'Mis puntos', short_name: 'Puntos', url: '/puntos', icons: [{ src: 'icons/pwa-192x192.png', sizes: '192x192' }] },
+          { name: 'Premios', short_name: 'Premios', url: '/premios', icons: [{ src: 'icons/pwa-192x192.png', sizes: '192x192' }] },
+        ],
         icons: [
           { src: 'icons/pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'icons/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
