@@ -357,3 +357,130 @@ select pg_temp.ok((public.submit_sale(:'s1', current_date, array['V000015'], p_p
 commit;
 update public.system_settings set value = '0.20' where key = 'audit.random_pct';
 select pg_temp.ok((select count(*) filter (where private.secure_random() < 0.2) between 1400 and 2600 from generate_series(1, 10000)), 'generador aleatorio seguro ~20%');
+
+-- =====================================================================
+-- Fase 8: puntos y sellos
+-- =====================================================================
+update public.system_settings set value = '0' where key = 'audit.random_pct';
+insert into public.products (code, name, btu) values ('GWC18', 'Split GREE 18000', 18000);
+insert into public.inventory_items (serial, product_id, store_id)
+select 'P' || lpad(g::text, 6, '0'), (select id from public.products where code = case when g <= 5 then 'GWC18' else 'GWC12' end), (select id from public.stores where code = 'S1')
+from generate_series(1, 60) g;
+create or replace function pg_temp.sell(serials text[]) returns uuid language sql as $$
+  select (public.submit_sale((select id from public.stores where code='S1'), current_date, serials)).id $$;
+create or replace function pg_temp.pts(uid uuid) returns numeric language sql as $$ select coalesce((select points from public.user_balances where user_id = uid), 0) $$;
+create or replace function pg_temp.stp(uid uuid) returns int language sql as $$ select coalesce((select stamps from public.user_balances where user_id = uid), 0) $$;
+-- Ya hay una venta confirmada (Fase 7: 2 equipos de 12.000 BTU) -> 2 puntos, 2 sellos
+select pg_temp.ok(pg_temp.pts(:T) = 2 and pg_temp.stp(:T) = 2, 'venta confirmada antes acreditó puntos al confirmarse (24.000 BTU = 2 puntos, 2 sellos)');
+select pg_temp.ok((select count(*)=0 from public.points_ledger where reference_id in (select id from public.sales where status <> 'confirmado')), 'ventas pendientes/rechazadas no generan puntos');
+
+begin; select pg_temp.as_user(:T);
+select set_config('t.s18', pg_temp.sell(array['P000001'])::text, false);
+select pg_temp.ok(pg_temp.pts('f0000000-0000-0000-0000-000000000005') = 2, 'venta pendiente no suma puntos');
+commit;
+begin; select pg_temp.as_user(:M);
+select public.admin_review_sale(current_setting('t.s18')::uuid, 'confirmar');
+commit;
+select pg_temp.ok(pg_temp.pts(:T) = 3.5 and pg_temp.stp(:T) = 3, '18.000 BTU = 1,5 puntos (decimales) y 1 sello');
+select pg_temp.ok((select balance_after = 3.5 and type='sale' and ref_key = 'sale:' || current_setting('t.s18') from public.points_ledger where reference_id = current_setting('t.s18')::uuid), 'ledger guarda saldo resultante y referencia');
+-- Idempotencia: volver a acreditar no duplica
+select private.award_sale(current_setting('t.s18')::uuid);
+select pg_temp.ok(pg_temp.pts(:T) = 3.5 and (select count(*)=1 from public.points_ledger where reference_id = current_setting('t.s18')::uuid), 'acreditación no se duplica');
+
+-- Multiplicador por nivel
+begin; select pg_temp.as_user(:M);
+select public.admin_set_level(:T, 'verificado', 'Cumplió requisitos');
+commit;
+begin; select pg_temp.as_user(:T);
+select set_config('t.sv', pg_temp.sell(array['P000006'])::text, false);
+select pg_temp.fails($$update public.profiles set level = 'embajador' where id = 'f0000000-0000-0000-0000-000000000005'$$, 'usuario no puede subirse de nivel');
+commit;
+begin; select pg_temp.as_user(:M);
+select public.admin_review_sale(current_setting('t.sv')::uuid, 'confirmar');
+select pg_temp.fails($$update public.profiles set level = 'embajador' where id = 'f0000000-0000-0000-0000-000000000005'$$, 'ni Mainter cambia el nivel sin la función con motivo');
+select pg_temp.fails($$select public.admin_set_level('f0000000-0000-0000-0000-000000000005', 'embajador', 'no')$$, 'cambio de nivel exige motivo');
+commit;
+select pg_temp.ok(pg_temp.pts(:T) = 4.75, 'Verificado: 12.000 BTU × 1,25 = 1,25 puntos');
+select pg_temp.ok((select count(*)=1 from public.audit_logs where action='profile.level_changed'), 'cambio de nivel auditado');
+begin; select pg_temp.as_user(:M);
+select public.admin_set_level(:T, 'embajador', 'Prueba de multiplicador');
+commit;
+begin; select pg_temp.as_user(:T); select set_config('t.se', pg_temp.sell(array['P000002'])::text, false); commit;
+begin; select pg_temp.as_user(:M); select public.admin_review_sale(current_setting('t.se')::uuid, 'confirmar'); commit;
+select pg_temp.ok(pg_temp.pts(:T) = 7, 'Embajador: 18.000 BTU × 1,5 = 2,25 puntos');
+begin; select pg_temp.as_user(:M); select public.admin_set_level(:T, 'registrado', 'Volver a nivel base para pruebas'); commit;
+
+-- Volumen: 5 equipos (3×18.000 + 2×12.000 = 78.000 BTU = 6,5 pts) +10% = 0,65
+select pg_temp.ok(pg_temp.pts(:T) = 7, 'saldo antes del volumen');
+begin; select pg_temp.as_user(:T); select set_config('t.sv5', pg_temp.sell(array['P000003','P000004','P000005','P000007','P000008'])::text, false); commit;
+begin; select pg_temp.as_user(:M); select public.admin_review_sale(current_setting('t.sv5')::uuid, 'confirmar'); commit;
+select pg_temp.ok((select amount = 0.65 from public.points_ledger where ref_key = 'sale_volume:' || current_setting('t.sv5')), 'bono por volumen +10% (5 equipos)');
+select pg_temp.ok(pg_temp.pts(:T) = 14.15 and pg_temp.stp(:T) = 10, 'saldo tras venta por volumen: 7 + 6,5 + 0,65; 5 sellos más');
+-- 4 equipos: sin bono
+begin; select pg_temp.as_user(:T); select set_config('t.s4', pg_temp.sell(array['P000009','P000010','P000011','P000012'])::text, false); commit;
+begin; select pg_temp.as_user(:M); select public.admin_review_sale(current_setting('t.s4')::uuid, 'confirmar'); commit;
+select pg_temp.ok((select count(*)=0 from public.points_ledger where ref_key = 'sale_volume:' || current_setting('t.s4')), '4 equipos no tienen bono por volumen');
+-- 15 equipos: máximo 10 sellos; 5 excedentes = 5 puntos; bono 10% de 15 pts = 1,5
+begin; select pg_temp.as_user(:T);
+select set_config('t.s15', pg_temp.sell(array(select 'P' || lpad(g::text, 6, '0') from generate_series(13, 27) g))::text, false);
+commit;
+select set_config('t.b15', pg_temp.stp(:T)::text, false);
+select set_config('t.p15', pg_temp.pts(:T)::text, false);
+begin; select pg_temp.as_user(:M); select public.admin_review_sale(current_setting('t.s15')::uuid, 'confirmar'); commit;
+select pg_temp.ok(pg_temp.stp(:T) - current_setting('t.b15')::int = 10, 'máximo 10 sellos por factura (15 equipos)');
+select pg_temp.ok((select amount = 5 from public.points_ledger where ref_key = 'sale_excess:' || current_setting('t.s15')), 'equipos excedentes: 5 puntos por cada 5');
+select pg_temp.ok(pg_temp.pts(:T) - current_setting('t.p15')::numeric = 21.5, 'total 15 equipos: 15 + 1,5 + 5 = 21,5 puntos');
+-- 12 equipos: 2 excedentes, menos de un bloque = 0
+begin; select pg_temp.as_user(:T); select set_config('t.s12', pg_temp.sell(array(select 'P' || lpad(g::text, 6, '0') from generate_series(28, 39) g))::text, false); commit;
+begin; select pg_temp.as_user(:M); select public.admin_review_sale(current_setting('t.s12')::uuid, 'confirmar'); commit;
+select pg_temp.ok((select count(*)=0 from public.points_ledger where ref_key = 'sale_excess:' || current_setting('t.s12')), '2 equipos excedentes no completan un bloque');
+-- Base del bono configurable
+update public.system_settings set value = '"base_points"' where key = 'volume.bonus_basis';
+begin; select pg_temp.as_user(:M); select public.admin_set_level(:T, 'embajador', 'Prueba de base del bono'); commit;
+select pg_temp.ok((private.sale_rewards(current_setting('t.sv5')::uuid) ->> 'volume_bonus')::numeric = 0.65, 'bono sobre puntos base (sin multiplicador) configurable');
+update public.system_settings set value = '"sale_points"' where key = 'volume.bonus_basis';
+select pg_temp.ok((private.sale_rewards(current_setting('t.sv5')::uuid) ->> 'volume_bonus')::numeric = 0.975, 'bono sobre puntos de venta (con multiplicador)');
+begin; select pg_temp.as_user(:M); select public.admin_set_level(:T, 'registrado', 'Volver a nivel base para pruebas'); commit;
+-- Venta rechazada no suma
+begin; select pg_temp.as_user(:T); select set_config('t.sr', pg_temp.sell(array['P000040'])::text, false); commit;
+begin; select pg_temp.as_user(:M); select public.admin_review_sale(current_setting('t.sr')::uuid, 'rechazar', 'Prueba de rechazo'); commit;
+select pg_temp.ok((select count(*)=0 from public.points_ledger where reference_id = current_setting('t.sr')::uuid), 'venta rechazada no suma puntos ni sellos');
+
+-- Hitos de sellos
+select pg_temp.ok((select count(*)=4 from public.milestone_achievements where user_id = :T), 'hitos de 5, 10, 15 y 20 sellos alcanzados');
+select pg_temp.ok((select ledger_ok from (select bool_and(balance_after = s) as ledger_ok from (select balance_after, sum(amount) over (order by seq) s from public.points_ledger where user_id = :T) x) y), 'saldo del ledger coincide movimiento a movimiento');
+select pg_temp.ok((select sum(amount) = pg_temp.pts(:T) from public.points_ledger where user_id = :T) and (select sum(amount) = pg_temp.stp(:T) from public.stamp_ledger where user_id = :T), 'saldo = suma del historial');
+
+-- Ajustes manuales
+begin; select pg_temp.as_user(:M);
+select public.admin_adjust_points(:T, 2.5, 'Bono por capacitación');
+select pg_temp.fails($$select public.admin_adjust_points('f0000000-0000-0000-0000-000000000005', -100000, 'Quitar todo')$$, 'ajuste no puede dejar saldo negativo');
+select pg_temp.fails($$select public.admin_adjust_points('f0000000-0000-0000-0000-000000000005', 1, 'no')$$, 'ajuste exige motivo');
+select pg_temp.fails($$select public.admin_adjust_points('eeeeeeee-0000-0000-0000-000000000003', 10, 'Para mí')$$, 'Mainter no ajusta sus propios puntos');
+commit;
+select pg_temp.ok((select count(*)=1 from public.points_ledger where type='manual_adjustment' and amount=2.5 and created_by=:M), 'ajuste manual en el ledger con autor');
+select pg_temp.ok((select count(*)=1 from public.audit_logs where action='points.manual_adjustment'), 'ajuste manual auditado');
+
+-- Aislamiento y protección
+begin; select pg_temp.as_user(:T);
+select pg_temp.ok((select count(*)>0 from public.points_ledger) and (select bool_and(user_id = 'f0000000-0000-0000-0000-000000000005') from public.points_ledger), 'usuario ve solo su historial de puntos');
+select pg_temp.fails($$insert into public.points_ledger (user_id, amount, balance_after, type, description) values ('f0000000-0000-0000-0000-000000000005', 1000, 1000, 'correction', 'hack')$$, 'usuario no puede escribirse puntos');
+select pg_temp.fails($$update public.user_balances set points = 99999$$, 'usuario no puede cambiar su saldo');
+select pg_temp.fails($$select public.admin_adjust_points('f0000000-0000-0000-0000-000000000005', 10, 'Me los regalo')$$, 'usuario no usa ajustes de Mainter');
+select pg_temp.fails($$select private.add_points('f0000000-0000-0000-0000-000000000005', 10, 'correction', null, null, null, 'hack')$$, 'usuario no llama funciones internas de puntos');
+select pg_temp.fails($$insert into public.milestones (stamps_required, reward_name) values (1, 'Premio falso')$$, 'usuario no crea hitos');
+select pg_temp.ok((select count(*)=4 from public.milestones), 'usuario ve los hitos');
+commit;
+begin; select pg_temp.as_user(:B);
+select pg_temp.ok((select count(*)=0 from public.points_ledger) and (select count(*)=0 from public.user_balances) and (select count(*)=0 from public.stamp_ledger), 'otro usuario no ve puntos ni sellos ajenos');
+commit;
+begin; set local role anon;
+select pg_temp.fails($$select * from public.points_ledger$$, 'sin sesión no ve puntos');
+commit;
+begin; select pg_temp.as_user(:M);
+insert into public.milestones (stamps_required, reward_name) values (25, 'Kit de herramientas');
+update public.milestones set reward_name = 'Vaso térmico' where stamps_required = 5;
+select public.admin_deliver_milestone((select id from public.milestone_achievements where user_id = 'f0000000-0000-0000-0000-000000000005' and milestone_id = (select id from public.milestones where stamps_required = 5)));
+commit;
+select pg_temp.ok((select delivered_at is not null from public.milestone_achievements a join public.milestones m on m.id = a.milestone_id where a.user_id = :T and m.stamps_required = 5), 'Mainter administra hitos y marca premio entregado');
+update public.system_settings set value = '0.20' where key = 'audit.random_pct';

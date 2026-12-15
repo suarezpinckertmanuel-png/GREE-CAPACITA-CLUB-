@@ -1,6 +1,7 @@
 import { Ban, BadgeCheck, Clock, Plus, Receipt, ShieldCheck, XCircle } from 'lucide-react'
 import { Link } from 'react-router'
 import { formatPhone } from '@/features/auth/phone'
+import { PointsSummaryCard } from '@/features/points/PointsSummaryCard'
 import { useCanRegisterSales } from '@/features/sales/useCanRegisterSales'
 import type { Profile } from './types'
 
@@ -48,6 +49,7 @@ export function ProfileStatusView({
           <p className="text-xs tracking-wide text-white/70 uppercase">Tu código de socio</p>
           <p className="mt-1 font-mono text-3xl font-bold tracking-wider">{profile.member_code}</p>
         </div>
+        <PointsSummaryCard userId={profile.id} level={profile.level} />
         <SalesLinks />
         {isAdmin && (
           <Link
