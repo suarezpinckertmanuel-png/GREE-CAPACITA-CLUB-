@@ -1,0 +1,34 @@
+@import 'tailwindcss';
+
+/*
+ * Identidad visual oficial (no modificar sin aprobación de GREE / Mainter):
+ *   GREE Blue      #014099  -> marca principal
+ *   GREE Orange    #EA5405  -> acento / acción principal
+ *   Mainter Blue   #004E9A  -> respaldo institucional
+ *   Mainter Yellow #FFCD35  -> acento institucional (uso puntual)
+ */
+@theme {
+  --color-gree-blue: #014099;
+  --color-gree-orange: #ea5405;
+  --color-mainter-blue: #004e9a;
+  --color-mainter-yellow: #ffcd35;
+
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-slate-50 font-sans text-slate-900 antialiased;
+    min-height: 100dvh;
+  }
+
+  #root {
+    min-height: 100dvh;
+  }
+}

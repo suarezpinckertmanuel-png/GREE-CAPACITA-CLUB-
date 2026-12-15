@@ -1,0 +1,56 @@
+# GREE Capacita
+
+Programa de fidelización, capacitación y beneficios para técnicos y socios comerciales de **GREE Bolivia**, administrado por **Mainter Proyectos**.
+
+Aplicación web *mobile-first* instalable como app (PWA) en Android, iPhone y computadora.
+
+## Tecnología
+
+| Parte | Herramienta |
+| --- | --- |
+| Pantallas | React 19 + TypeScript + Vite |
+| Estilos | Tailwind CSS 4 (colores oficiales en `src/styles/index.css`) e iconos Lucide |
+| App instalable | vite-plugin-pwa (manifiesto + Service Worker) |
+| Base de datos, usuarios y fotos | Supabase (PostgreSQL, Auth, Storage) |
+| Publicación | Netlify (configurado en `netlify.toml`) |
+
+## Estructura de carpetas
+
+```
+src/
+  app/            Arranque de la app y rutas
+  components/     Piezas visuales reutilizables (layout/, ui/)
+  features/       Funcionalidades por dominio (auth/, y luego ventas, puntos, premios…)
+  lib/            Conexión a Supabase, variables de entorno y utilidades
+  pages/          Pantallas
+  pwa/            Instalación y actualización de la app
+  styles/         Estilos globales e identidad visual
+  types/          Tipos de la base de datos (se generan desde Supabase)
+public/           Íconos y archivos estáticos
+```
+
+## Comandos
+
+```bash
+npm install        # instalar dependencias
+npm run dev        # servidor local en http://localhost:5173
+npm run build      # versión de producción en dist/
+npm run lint       # revisión de código
+npm run preview    # probar la versión de producción (incluye la PWA)
+```
+
+## Variables de entorno
+
+Copia `.env.example` como `.env.local` y completa los valores de Supabase. **Solo claves públicas**: nunca la clave `service_role` / `secret`. La app detecta y rechaza una clave secreta pegada por error.
+
+## Seguridad
+
+- Los permisos reales se aplican en la base de datos con Row Level Security (RLS), no en las pantallas.
+- El Service Worker solo guarda en caché la app; los datos siempre se leen del servidor.
+
+## Fases
+
+Fase 1 (esta): aplicación base, PWA, estructura, conexión preparada con Supabase y publicación en Netlify.
+Las siguientes fases (Supabase, base de datos, autenticación por SMS, ventas, puntos, etc.) se implementan una por una con autorización.
+
+> Los íconos actuales son **temporales**. Se reemplazarán por los logotipos oficiales de GREE y Mainter Proyectos.
