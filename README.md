@@ -34,7 +34,7 @@ supabase/         Base de datos: cambios (migrations/) y configuración local
 ## Automatizaciones (GitHub Actions)
 
 - **Revisión de código** (`ci.yml`): en cada cambio comprueba que la app compile y pase el lint.
-- **Base de datos (Supabase)** (`supabase-deploy.yml`): cuando llegan archivos nuevos a `supabase/migrations/` en `main`, los aplica al proyecto real. Necesita los secretos `SUPABASE_PROJECT_ID`, `SUPABASE_ACCESS_TOKEN` y `SUPABASE_DB_PASSWORD` cargados en GitHub. Ver `supabase/README.md`.
+- **Base de datos (Supabase)** (`supabase-deploy.yml`): opcional, se ejecuta a mano para aplicar `supabase/migrations/` al proyecto real (necesita secretos en GitHub). Ver `supabase/README.md`.
 
 ## Comandos
 
@@ -48,7 +48,7 @@ npm run preview    # probar la versión de producción (incluye la PWA)
 
 ## Variables de entorno
 
-Copia `.env.example` como `.env.local` y completa los valores de Supabase. **Solo claves públicas**: nunca la clave `service_role` / `secret`. La app detecta y rechaza una clave secreta pegada por error.
+La versión publicada usa `.env.production`, que contiene solo la URL y la clave **pública** del proyecto de Supabase. Para usar otro proyecto en tu computadora, copia `.env.example` como `.env.local`. **Solo claves públicas**: nunca la clave `service_role` / `secret`. La app detecta y rechaza una clave secreta pegada por error.
 
 ## Seguridad
 

@@ -27,6 +27,8 @@ dist-ssr
 .env
 .env.*
 !.env.example
+# Solo contiene la URL y la clave PÚBLICA de Supabase (sin secretos)
+!.env.production
 
 # Netlify
 .netlify
