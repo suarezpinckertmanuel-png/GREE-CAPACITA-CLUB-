@@ -1010,6 +1010,35 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_close_due_weeks: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      ranking_week: {
+        Args: { p_week?: string }
+        Returns: {
+          week_start: string
+          is_closed: boolean
+          rank_position: number
+          display_name: string
+          city: string
+          member_code: string | null
+          units: number
+          is_winner: boolean
+          is_me: boolean
+        }[]
+      }
+      weekly_winners: {
+        Args: { p_limit?: number }
+        Returns: {
+          week_start: string
+          week_end: string
+          display_name: string | null
+          city: string | null
+          units: number | null
+          is_me: boolean | null
+        }[]
+      }
       admin_update_redemption: {
         Args: { p_action: string; p_note?: string; p_redemption_id: string }
         Returns: Database["public"]["Tables"]["redemptions"]["Row"]

@@ -1,4 +1,4 @@
-import { ChevronRight, Clock3, Gift, Plus, Receipt, ShieldCheck, Sparkles } from 'lucide-react'
+import { ChevronRight, Clock3, Gift, Plus, Receipt, ShieldCheck, Sparkles, Trophy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { PointsSummaryCard } from '@/features/points/PointsSummaryCard'
@@ -52,6 +52,7 @@ async function fetchActivity(uid: string): Promise<{ items: Activity[]; stats: S
 export function Dashboard({ profile, isAdmin }: { profile: Profile; isAdmin: boolean }) {
   const canRegister = useCanRegisterSales()
   const canRewards = usePermission('rewards.view')
+  const canRanking = usePermission('rankings.view')
   const firstName = profile.full_name.split(/\s+/)[0]
 
   return (
@@ -91,6 +92,7 @@ export function Dashboard({ profile, isAdmin }: { profile: Profile; isAdmin: boo
         </Link>
       )}
 
+      {canRanking && <RankingCard />}
       {canRegister && <ActivitySection userId={profile.id} />}
       <UpcomingRewards userId={profile.id} />
       {canRewards && <CatalogLink userId={profile.id} />}
@@ -240,6 +242,39 @@ function CatalogLink({ userId }: { userId: string }) {
           {affordable > 0
             ? `${affordable} premio${affordable === 1 ? '' : 's'} que ya puedes canjear`
             : `${rewards.length} premio${rewards.length === 1 ? '' : 's'} para canjear con tus puntos`}
+        </span>
+      </span>
+      <ChevronRight className="size-5 text-slate-400" aria-hidden />
+    </Link>
+  )
+}
+
+/** Posición en el ranking de la semana en curso. */
+function RankingCard() {
+  const [state, setState] = useState<{ position: number; units: number } | null | 'none' | undefined>(undefined)
+  useEffect(() => {
+    if (!supabase) return
+    let active = true
+    void supabase.rpc('ranking_week', {}).then(({ data, error }) => {
+      if (!active) return
+      if (error) return setState(null)
+      const me = data.find((r) => r.is_me)
+      setState(me ? { position: me.rank_position, units: me.units } : 'none')
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+  if (state === undefined || state === null) return null
+  return (
+    <Link to="/ranking" className="flex items-center gap-3 rounded-xl border border-slate-200 p-4 active:bg-slate-50">
+      <Trophy className="size-6 shrink-0 text-amber-500" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">Ranking semanal</span>
+        <span className="block text-xs text-slate-600">
+          {state === 'none'
+            ? 'Aún no sumas equipos confirmados esta semana'
+            : `Vas en el puesto #${state.position} con ${state.units} equipo${state.units === 1 ? '' : 's'}`}
         </span>
       </span>
       <ChevronRight className="size-5 text-slate-400" aria-hidden />
