@@ -32,7 +32,7 @@ que se cambia en **Panel → Parámetros**, sin programar.
    (La app crea las cuentas por su propio camino seguro; esto cierra la puerta trasera.)
 2. **Supabase → Authentication → Policies / Password**: contraseña mínima **8** caracteres, con **letras y números**.
 3. **Antes del lanzamiento con usuarios reales:** pasar Supabase a **plan Pro (USD 25/mes)**.
-   El plan gratis pausa el proyecto tras 7 días sin uso, no tiene copias de seguridad diarias y no permite
+   El plan gratis pausa el proyecto tras 7 días de poco uso (la función `mantener-activa` lo evita, sin garantía de Supabase), no tiene copias de seguridad diarias y no permite
    la protección contra contraseñas filtradas.
 4. Con el plan Pro: activar **Leaked password protection** (Authentication → Policies).
 5. Opcional: dominio propio (ej. `club.greebolivia.com`) en **Netlify → Domain management**. Si se agrega, avisar para

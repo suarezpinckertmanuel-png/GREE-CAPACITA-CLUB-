@@ -928,7 +928,10 @@ select pg_temp.ok((select count(*) = 0 from pg_proc p join pg_namespace n on n.o
     and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')),
   'toda función con privilegios fija search_path');
 select pg_temp.ok((select count(*) = 0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')), 'sin sesión no ejecuta ninguna función');
+  where n.nspname = 'public' and p.proname <> 'ping' and has_function_privilege('anon', p.oid, 'EXECUTE')), 'sin sesión no ejecuta ninguna función (salvo ping)');
+begin; set local role anon;
+select pg_temp.ok(public.ping() is not null, 'ping responde sin sesión');
+commit;
 select pg_temp.ok((select count(*) = 0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'private' and has_function_privilege('anon', p.oid, 'EXECUTE')), 'sin sesión no ejecuta funciones internas');
 select pg_temp.ok((select count(*) = 0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
