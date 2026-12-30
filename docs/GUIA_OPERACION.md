@@ -44,6 +44,7 @@ En el **Panel Mainter** los números naranjas indican cuántas cosas esperan rev
 |---|---|---|
 | Confirmación automática | Todos los días 00:15 (hora de Bolivia) | Confirma ventas pendientes con más de 30 días que cumplen todas las condiciones (fotos, sin auditoría abierta, usuario aprobado, equipos válidos). |
 | Cierre del ranking semanal | Lunes 00:05 (hora de Bolivia) | Guarda el ganador de la semana anterior. Las semanas cerradas no se modifican. |
+| Mantener activa la base | Cada hora | Netlify consulta la base para que el plan gratis de Supabase no la pause. Se ve en **Netlify → Functions → mantener-activa**, no en el Panel. |
 
 Historial y ejecución manual: **Panel → Auditoría y procesos**.
 
@@ -75,4 +76,5 @@ Nunca compartas contraseñas ni claves “secret / service_role” por chat, cor
 
 1. Abrir `/estado` en la app: muestra versión, conexión con el servidor y sesión.
 2. Anotar la **versión** (aparece al final de *Mi perfil*) y una captura de pantalla.
-3. Si una publicación nueva salió mal: **Netlify → Deploys →** elegir la publicación anterior → **Publish deploy** (vuelve atrás en segundos, sin tocar datos).
+3. Si la app abre pero nadie puede ingresar: revisar en Supabase si el proyecto está **Paused** y tocar **Resume/Restore project** (tarda unos 5 minutos; los datos no se pierden).
+4. Si una publicación nueva salió mal: **Netlify → Deploys →** elegir la publicación anterior → **Publish deploy** (vuelve atrás en segundos, sin tocar datos).
